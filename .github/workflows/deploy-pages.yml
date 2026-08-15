@@ -1,0 +1,156 @@
+# Build the Chindo Date marketing site as a static snapshot and publish it to
+# GitHub Pages.
+#
+# WHY A DATABASE IS NEEDED TO BUILD A STATIC SITE
+#
+# All page content lives in Payload CMS, in PostgreSQL. The pages read it through
+# Payload's local API at build time. There is no database at runtime — the output
+# is plain HTML — but there must be one at build time, seeded with the same
+# content the CMS holds.
+#
+# For this proof of concept that content comes from `npm run seed`, which is the
+# mockup copy transcribed into src/seed/. That means edits made in a local admin
+# panel are NOT reflected here: the deployed site shows the seed, nothing else.
+# See docs/architecture/decisions/0008-github-pages-static-export.md for why this
+# is accepted for a PoC and rejected as the production architecture.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  # Lets the site be rebuilt without a code change — the useful case is
+  # re-running after content or environment changes.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. `cancel-in-progress: false` so a queued run finishes
+# rather than being dropped: a half-published site is worse than a slow one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # Search engines are opt-in. This is a proof of concept on a temporary URL, so
+  # it must not be indexed. robots.ts emits a blanket Disallow unless this is
+  # exactly 'true' (src/app/robots.ts).
+  NEXT_PUBLIC_ALLOW_INDEXING: 'false'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: chindo
+          POSTGRES_PASSWORD: chindo
+          POSTGRES_DB: chindo_date
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Throwaway database, created and destroyed inside this job. The credentials
+      # are the service container's, above; they are not a secret and grant access
+      # to nothing outside the runner.
+      DATABASE_URL: postgres://chindo:chindo@localhost:5432/chindo_date
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches the `engines.node` floor in package.json (>=20.9.0).
+          node-version: 22
+          cache: npm
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Generate a build-time Payload secret
+        # payload.config.ts refuses to boot without PAYLOAD_SECRET. It signs
+        # sessions and reset tokens — neither of which exists in a static export,
+        # and the database is destroyed with the job. Generating a fresh random
+        # value per run is therefore correct AND avoids committing a secret to a
+        # public repository or requiring the user to configure one.
+        run: echo "PAYLOAD_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # ORDER MATTERS: migrate before anything else that boots Payload.
+      #
+      # Outside NODE_ENV=production the Postgres adapter pushes the schema straight
+      # to the database and records a `payload_migrations` row with batch = -1. The
+      # migrate command treats that row as an unresolved dev state and stops to ask
+      # for confirmation on stdin — which no CI runner can answer, so the job hangs
+      # until the 6-hour default timeout rather than failing. `push` is disabled on
+      # CI in src/payload.config.ts as well; this ordering is the belt to that brace.
+      - name: Apply database migrations
+        run: npm run payload -- migrate
+
+      - name: Seed content
+        # Idempotent. SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD are deliberately not
+        # set: a static export has no admin panel, so creating an admin user here
+        # would be a credential that exists for no reason.
+        run: npm run seed
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        # Boots Payload against the migrated database.
+        run: npm run test:int
+
+      - name: Build static export
+        env:
+          # Both come from actions/configure-pages rather than being written out,
+          # so renaming the repository or moving to a custom domain needs no edit
+          # here. base_path is '/<repo>' on a project site, '' on a custom domain.
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: bash scripts/build-static.sh
+
+      - name: Verify the artifact
+        env:
+          # Deliberately NOT steps.pages.outputs.base_path — that is what built the
+          # artifact, and a check that reads its own input cannot fail. The repository
+          # name is an independent source for a project Pages site.
+          # On a custom domain there is no subpath: set this to the empty string.
+          EXPECTED_BASE_PATH: /${{ github.event.repository.name }}
+        run: bash scripts/verify-static.sh
+
+      - name: Prove the artifact checks can fail
+        # A green gate is only evidence if the gate can go red. This mutates a copy
+        # of the artifact once per check and asserts each one is detected.
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+        run: bash tests/scripts/verify-static.negative.sh
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

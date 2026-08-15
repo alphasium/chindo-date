@@ -1,0 +1,79 @@
+import { postgresAdapter } from '@payloadcms/db-postgres'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import path from 'path'
+import { buildConfig } from 'payload'
+import { fileURLToPath } from 'url'
+import sharp from 'sharp'
+
+import { Bundles } from './collections/Bundles'
+import { CatalogProfiles } from './collections/CatalogProfiles'
+import { FaqItems } from './collections/FaqItems'
+import { Media } from './collections/Media'
+import { Packages } from './collections/Packages'
+import { Pages } from './collections/Pages'
+import { SuccessStories } from './collections/SuccessStories'
+import { Users } from './collections/Users'
+import { LandingPage } from './globals/LandingPage'
+import { SiteSettings } from './globals/SiteSettings'
+
+const filename = fileURLToPath(import.meta.url)
+const dirname = path.dirname(filename)
+
+if (!process.env.PAYLOAD_SECRET) {
+  // Fail at boot rather than silently signing sessions with an empty secret.
+  throw new Error('[CONFIG][ERROR] PAYLOAD_SECRET is not set. Copy .env.example to .env.')
+}
+
+if (!process.env.DATABASE_URL) {
+  throw new Error('[CONFIG][ERROR] DATABASE_URL is not set. Copy .env.example to .env.')
+}
+
+export default buildConfig({
+  admin: {
+    user: Users.slug,
+    importMap: {
+      baseDir: path.resolve(dirname),
+    },
+  },
+  collections: [
+    // Content shown on the public site
+    Packages,
+    Bundles,
+    CatalogProfiles,
+    SuccessStories,
+    FaqItems,
+    Pages,
+    // Infrastructure
+    Media,
+    Users,
+  ],
+  globals: [LandingPage, SiteSettings],
+  editor: lexicalEditor(),
+  secret: process.env.PAYLOAD_SECRET,
+  typescript: {
+    outputFile: path.resolve(dirname, 'payload-types.ts'),
+  },
+  db: postgresAdapter({
+    pool: {
+      connectionString: process.env.DATABASE_URL,
+    },
+    /*
+     * Dev schema push stays on locally and is off on CI.
+     *
+     * Outside NODE_ENV=production the adapter pushes the schema directly and writes
+     * a `payload_migrations` row with batch = -1. `payload migrate` reads that row as
+     * an unresolved dev state and stops on an interactive stdin prompt, which on a CI
+     * runner is an unanswerable question — the job hangs rather than failing. On CI
+     * the migrations are the only source of schema, so pushing is wrong there anyway.
+     */
+    push: process.env.CI !== 'true',
+  }),
+  graphQL: {
+    // This is Payload's default. Pinned explicitly because the playground template
+    // loads fonts from Google and exposes a schema browser — neither belongs on a
+    // production host, and a silent upstream default change should not enable it.
+    disablePlaygroundInProduction: true,
+  },
+  sharp,
+  plugins: [],
+})

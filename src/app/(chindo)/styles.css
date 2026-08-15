@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+/*
+ * Chindo Date design tokens.
+ *
+ * Palette is ported verbatim from the client mockups. Both reference files agree on
+ * every value, so the palette is settled and this is the single source of truth for it:
+ *   reference/Chindo_Date_Prototype.html  :root
+ *   reference/chindo-date-visual.html     tailwind.config colors
+ *
+ * Colours live here (not in brands/chindo.ts) because Tailwind v4 is CSS-first —
+ * duplicating them into TS would create two sources that drift. Non-visual brand
+ * data (contact details, copy, URLs) lives in src/brands/chindo.ts instead.
+ */
+@theme {
+  /* Brand */
+  --color-maroon: #7a1f2b;
+  --color-maroon-dark: #5a1620;
+  --color-maroon-light: #9c3140;
+  --color-gold: #b08d57;
+  --color-gold-light: #e7d6b4;
+  --color-gold-dark: #8c6b3d;
+
+  /* Surfaces */
+  --color-cream: #fbf7f0;
+  --color-cream-alt: #f3ede2;
+
+  /* Text and rules */
+  --color-ink: #2b2320;
+  --color-ink-soft: #6b5f56;
+  --color-line: #e4d8c6;
+
+  /*
+   * Typography.
+   *
+   * The mockups specify Calibri, Cambria and Georgia — all OS-bundled fonts, not
+   * webfonts. Calibri and Cambria are Microsoft-licensed and absent on Linux and
+   * Android; Georgia is inconsistent on Android. Left as-is the design silently
+   * substitutes for a large share of Indonesian mobile users.
+   *
+   * Substitutes are self-hosted via next/font (see src/app/(chindo)/layout.tsx),
+   * matching the pairing the client already chose in reference/SMI_Prototype.html.
+   * The original mockup fonts stay in the stack as a graceful fallback.
+   */
+  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+  --font-body: var(--font-jakarta), Calibri, Candara, 'Segoe UI', system-ui, sans-serif;
+
+  /* Content width — matches the mockups' max-w-6xl / 72rem sections */
+  --spacing-content: 72rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--color-maroon);
+  }
+
+  /*
+   * Balanced wrapping on section headings only. Deliberately NOT on h1: the hero
+   * headline is long enough that balancing pushes it from the mockup's two lines to
+   * three, which changes the fold.
+   */
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  /*
+   * The mockups render focus states as `outline: none` with only an opacity shift,
+   * which is not a visible focus indicator for keyboard users. Replaced with a real
+   * focus ring on the brand gold.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

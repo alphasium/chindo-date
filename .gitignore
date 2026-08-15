@@ -1,0 +1,68 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+
+/.idea/*
+!/.idea/runConfigurations
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+
+/media
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+screenshots/
+
+# --- Public repository exclusions -------------------------------------------
+#
+# This repository is PUBLIC: GitHub Pages on a free account only serves from a
+# public repo. Project documentation, design references and working notes are kept
+# outside it — on the developer's machine, and in a private repo if they need
+# backing up.
+/docs/
+/reference/
+session-*.txt
+
+# Working directories created by scripts/build-static.sh while it moves the
+# server-only routes aside. Present only mid-build, or after an interrupted one.
+# Deliberately unanchored: a stash that ends up nested inside src/ must be ignored
+# too, or an interrupted build commits a duplicate copy of the route group.
+.stash-payload-routes/
+.stash-slug-route/

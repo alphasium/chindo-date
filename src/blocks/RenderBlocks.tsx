@@ -1,0 +1,420 @@
+import type {
+  Bundle,
+  CatalogProfile,
+  FaqItem,
+  LandingPage,
+  Package,
+  SuccessStory,
+} from '@/payload-types'
+
+import { ButtonLink } from '@/components/Button'
+import { CatalogCard } from '@/components/CatalogCard'
+import { FaqAccordion } from '@/components/FaqAccordion'
+import { BundleCard, PackageCard } from '@/components/PackageCard'
+import { Section, SectionHead } from '@/components/Section'
+import { getConsultationCta } from '@/lib/cta'
+
+type Block = NonNullable<LandingPage['blocks']>[number]
+
+/**
+ * Collection data the blocks render. Fetched once by the page and passed down, so
+ * a page with N blocks still issues a fixed number of queries.
+ */
+export type BlockData = {
+  packages: Package[]
+  bundles: Bundle[]
+  catalogProfiles: CatalogProfile[]
+  successStories: SuccessStory[]
+  faqItems: FaqItem[]
+  kciLifetimePrice: number | null
+}
+
+/** Stable anchor per section type, so nav and footer links keep working if blocks move. */
+const ANCHORS: Partial<Record<Block['blockType'], string>> = {
+  steps: 'cara-kerja',
+  packages: 'paket',
+  catalog: 'katalog',
+  stories: 'stories',
+  faq: 'faq',
+  matchmaking: 'matchmaking',
+}
+
+/** Blocks that set their own background and so sit outside the light/dark rhythm. */
+const FIXED_TONE_BLOCKS = new Set<Block['blockType']>(['hero', 'stats', 'matchmaking', 'cities', 'cta'])
+
+/**
+ * A block renders nothing when the content it depends on is absent or gated —
+ * unverified stats, unconsented stories, an empty FAQ. Those must not consume a slot
+ * in the alternating background rhythm, or hiding one section re-bands every section
+ * after it.
+ */
+function willRender(block: Block, data: BlockData): boolean {
+  switch (block.blockType) {
+    case 'stats':
+      return Boolean(block.verified) && Boolean(block.items?.length)
+    case 'stories':
+      return data.successStories.length > 0
+    case 'faq':
+      return data.faqItems.length > 0
+    default:
+      return true
+  }
+}
+
+export function RenderBlocks({ blocks, data }: { blocks: Block[]; data: BlockData }) {
+  const visible = blocks.filter((block) => willRender(block, data))
+
+  // Alternation counts only the blocks that actually participate in the rhythm.
+  let tonalIndex = 0
+
+  return (
+    <>
+      {visible.map((block, index) => {
+        const alt = !FIXED_TONE_BLOCKS.has(block.blockType) && tonalIndex++ % 2 === 1
+        return <RenderBlock key={block.id ?? index} block={block} data={data} alt={alt} />
+      })}
+    </>
+  )
+}
+
+function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt: boolean }) {
+  switch (block.blockType) {
+    case 'hero':
+      return <HeroSection block={block} />
+
+    case 'stats':
+      // Guarded twice on purpose: willRender keeps it out of the background rhythm,
+      // and StatsSection refuses to render unverified figures on its own so the
+      // guard survives being called from anywhere else.
+      return <StatsSection block={block} />
+
+    case 'featureGrid':
+      return (
+        <Section id={block.style === 'card' ? 'keamanan' : 'kenapa'} tone={alt ? 'alt' : 'default'}>
+          <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
+          <div
+            className={`mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 ${
+              block.style === 'card' ? 'gap-6' : ''
+            }`}
+          >
+            {(block.cards ?? []).map((card, i) => (
+              <div
+                key={card.id ?? i}
+                className={
+                  block.style === 'card'
+                    ? 'rounded-sm border border-line bg-cream-alt p-6'
+                    : 'border-t border-gold/40 pt-5'
+                }
+              >
+                <h3 className="font-display text-lg text-maroon">{card.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{card.body}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )
+
+    case 'steps':
+      return (
+        <Section id={ANCHORS.steps} tone={alt ? 'alt' : 'default'}>
+          <SectionHead kicker={block.kicker} heading={block.heading} />
+          <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {(block.steps ?? []).map((step, i) => (
+              <li key={step.id ?? i}>
+                <span className="font-display text-3xl text-gold">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mt-3 font-display text-base text-maroon">{step.title}</h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )
+
+    case 'matchmaking':
+      return (
+        <Section id={ANCHORS.matchmaking} tone="maroon">
+          <SectionHead
+            kicker={block.kicker}
+            heading={block.heading}
+            intro={block.body}
+            onDark
+          />
+          <div className="mt-10 flex flex-wrap gap-3">
+            {(block.criteria ?? []).map((c, i) => (
+              <span
+                key={c.id ?? i}
+                className="rounded-full border border-gold/40 px-4 py-1.5 text-[13px] text-cream-alt/90"
+              >
+                {c.text}
+              </span>
+            ))}
+          </div>
+          {block.exampleScore ? (
+            <div className="mt-12 max-w-md rounded-sm border border-gold/40 bg-white/5 p-6">
+              <p className="text-sm text-gold-light">Contoh Compatibility Score</p>
+              <p className="mt-2 font-display text-4xl text-cream">{block.exampleScore}</p>
+              {block.exampleBody ? (
+                <p className="mt-3 text-[13px] leading-relaxed text-cream-alt/75">
+                  {block.exampleBody}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </Section>
+      )
+
+    case 'packages':
+      return <PackagesSection block={block} data={data} alt={alt} />
+
+    case 'catalog':
+      return (
+        <Section id={ANCHORS.catalog} tone={alt ? 'alt' : 'default'}>
+          <SectionHead kicker={block.kicker} heading={block.heading} intro={block.note} />
+          {data.catalogProfiles.length > 0 ? (
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {data.catalogProfiles.map((profile) => (
+                <CatalogCard key={profile.id} profile={profile} />
+              ))}
+            </div>
+          ) : null}
+        </Section>
+      )
+
+    case 'stories':
+      // Nothing published means nothing consented. Render no heading either, rather
+      // than an empty section implying stories are coming.
+      if (data.successStories.length === 0) return null
+      return (
+        <Section id={ANCHORS.stories} tone={alt ? 'alt' : 'default'}>
+          <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {data.successStories.map((story) => (
+              <blockquote
+                key={story.id}
+                className="rounded-sm border border-line bg-cream-alt p-6"
+              >
+                <p aria-hidden="true" className="font-display text-3xl text-gold">
+                  &ldquo;
+                </p>
+                <p className="text-sm leading-relaxed text-ink">{story.quote}</p>
+                <footer className="mt-4 text-[13px] text-ink-soft">
+                  {story.memberCodes} · {story.city}
+                </footer>
+              </blockquote>
+            ))}
+          </div>
+        </Section>
+      )
+
+    case 'cities':
+      return (
+        <Section tone="maroonDark">
+          <div className="text-center">
+            <SectionHead
+              kicker={block.kicker}
+              heading={block.heading}
+              align="center"
+              onDark
+            />
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              {(block.cities ?? []).map((c, i) => (
+                <span
+                  key={c.id ?? i}
+                  className="rounded-full border border-gold/40 px-5 py-2 text-sm text-cream-alt/90"
+                >
+                  {c.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        </Section>
+      )
+
+    case 'faq':
+      if (data.faqItems.length === 0) return null
+      return (
+        <Section id={ANCHORS.faq} tone={alt ? 'alt' : 'default'}>
+          <SectionHead kicker={block.kicker} heading={block.heading} />
+          <FaqAccordion items={data.faqItems} />
+        </Section>
+      )
+
+    case 'cta':
+      return (
+        <Section tone="alt">
+          <div className="text-center">
+            <h2 className="text-3xl md:text-4xl">{block.heading}</h2>
+            {block.body ? (
+              <p className="mx-auto mt-4 max-w-md text-sm text-ink-soft">{block.body}</p>
+            ) : null}
+            <div className="mt-8 flex flex-wrap justify-center gap-4">
+              <ButtonLink cta={getConsultationCta(block.primaryCtaLabel)} />
+              {block.secondaryCtaLabel ? (
+                <ButtonLink
+                  cta={getConsultationCta(block.secondaryCtaLabel)}
+                  variant="ghost"
+                />
+              ) : null}
+            </div>
+          </div>
+        </Section>
+      )
+
+    default: {
+      // Exhaustiveness guard: adding a block type without a renderer is a compile error.
+      const _never: never = block
+      return null
+    }
+  }
+}
+
+function HeroSection({ block }: { block: Extract<Block, { blockType: 'hero' }> }) {
+  return (
+    <section
+      id="top"
+      className="overflow-hidden px-6 pt-16 pb-20 md:px-10 md:pt-24"
+      style={{
+        background:
+          'radial-gradient(1200px 500px at 85% -10%, var(--color-gold-light) 0%, transparent 60%), var(--color-cream)',
+      }}
+    >
+      <div className="mx-auto grid max-w-content items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
+        <div>
+          {block.eyebrowZh || block.eyebrowId ? (
+            <p className="text-[13px] font-semibold tracking-[0.18em] uppercase text-gold-dark">
+              {[block.eyebrowZh, block.eyebrowId].filter(Boolean).join(' · ')}
+            </p>
+          ) : null}
+          <h1 className="mt-4 text-4xl leading-[1.15] md:text-5xl">{block.heading}</h1>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-soft">{block.lede}</p>
+
+          <div className="mt-9 flex flex-wrap gap-4">
+            <ButtonLink cta={getConsultationCta(block.primaryCtaLabel)} />
+            {block.secondaryCtaLabel ? (
+              <a
+                href="#katalog"
+                className="inline-flex items-center justify-center rounded-sm border border-maroon px-6 py-3 font-body text-sm tracking-[0.02em] text-maroon transition-colors duration-200 hover:bg-maroon hover:text-cream"
+              >
+                {block.secondaryCtaLabel}
+              </a>
+            ) : null}
+          </div>
+
+          {block.trustBadges?.length ? (
+            <ul className="mt-12 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-8 sm:grid-cols-4">
+              {block.trustBadges.map((b, i) => (
+                <li key={b.id ?? i} className="text-[13px] leading-snug text-ink-soft">
+                  <span aria-hidden="true" className="mr-1.5 text-gold">
+                    ✦
+                  </span>
+                  {b.text}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+
+        <div
+          className="relative mx-auto aspect-[4/5] w-full max-w-sm rounded-sm border border-gold/40 bg-cream-alt md:max-w-md"
+          style={{
+            boxShadow:
+              '0 0 0 1px rgba(176,141,87,.35), 0 20px 45px -25px rgba(176,141,87,.45)',
+          }}
+        >
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+            <div className="h-24 w-24 rounded-full border-2 border-gold/60" />
+            <p className="font-display text-lg text-maroon">CD-0001 · Ci</p>
+            <p className="text-sm text-ink-soft">
+              Yogyakarta · 28 · Terverifikasi
+              <br />
+              Profil anonim — siluet menjaga privasi member
+            </p>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-gold/50 bg-cream px-3 py-1 text-xs text-gold-dark">
+              <span aria-hidden="true">✓</span> Verified Member
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function StatsSection({ block }: { block: Extract<Block, { blockType: 'stats' }> }) {
+  // Gated on client confirmation — see the StatsBlock field description. Publishing
+  // unverified headline figures is the risk this guard exists to prevent.
+  if (!block.verified) return null
+  if (!block.items?.length) return null
+
+  return (
+    <section className="border-y border-line bg-cream-alt">
+      <div className="mx-auto grid max-w-content gap-8 px-6 py-12 sm:grid-cols-2 md:px-10 lg:grid-cols-4">
+        {block.items.map((item, i) => (
+          <div key={item.id ?? i}>
+            <p className="font-display text-3xl text-maroon">{item.value}</p>
+            <p className="mt-1 text-[13px] text-ink-soft">{item.label}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PackagesSection({
+  block,
+  data,
+  alt,
+}: {
+  block: Extract<Block, { blockType: 'packages' }>
+  data: BlockData
+  alt: boolean
+}) {
+  return (
+    <Section id={ANCHORS.packages} tone={alt ? 'alt' : 'default'}>
+      <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
+
+      <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {data.packages.map((pkg) => (
+          <PackageCard key={pkg.id} pkg={pkg} />
+        ))}
+      </div>
+
+      {data.bundles.length > 0 ? (
+        <div className="mt-12 rounded-sm border border-dashed border-gold bg-white/50 p-6 md:p-8">
+          {block.bundleHeading ? (
+            <h3 className="font-display text-xl text-maroon">{block.bundleHeading}</h3>
+          ) : null}
+          {block.bundleBody ? (
+            <p className="mt-2 max-w-2xl text-sm text-ink-soft">{block.bundleBody}</p>
+          ) : null}
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {data.bundles.map((bundle) => (
+              <BundleCard
+                key={bundle.id}
+                bundle={bundle}
+                separateTotal={separateTotalFor(bundle, data)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </Section>
+  )
+}
+
+/**
+ * What the same thing costs bought separately: KCI lifetime + the package's member
+ * price. Returns null when either input is unknown, so the card simply omits the
+ * comparison rather than showing a wrong one.
+ */
+function separateTotalFor(bundle: Bundle, data: BlockData): number | null {
+  if (data.kciLifetimePrice === null) return null
+  const pkg =
+    typeof bundle.package === 'object'
+      ? bundle.package
+      : data.packages.find((p) => p.id === bundle.package)
+  if (!pkg || typeof pkg.priceMember !== 'number') return null
+  return data.kciLifetimePrice + pkg.priceMember
+}
