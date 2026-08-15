@@ -47,6 +47,10 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A full run takes a few minutes. The default is 360, and with
+    # `cancel-in-progress: false` a wedged run holds the concurrency group — so cap it
+    # well above the real cost and far below a wasted afternoon.
+    timeout-minutes: 30
 
     services:
       postgres:
