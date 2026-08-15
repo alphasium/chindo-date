@@ -34,8 +34,8 @@ type Contact = {
 }
 
 /**
- * NOTE — unconfirmed with client (plan Conflict #10). These are transcribed from
- * reference/chindo-date-visual.html and must be verified before the site goes live.
+ * NOTE — not yet confirmed. These are transcribed from the design reference
+ * (reference/chindo-date-visual.html) and must be verified before the site goes live.
  * `email` in particular is KCI's address, not a Chindo Date one.
  */
 const contact: Contact = {

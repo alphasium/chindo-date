@@ -9,9 +9,9 @@ const dirname = path.dirname(__filename)
 /*
  * STATIC_EXPORT=true switches the build to a GitHub Pages artifact.
  *
- * This is a proof-of-concept target only. A static export cannot run the Payload
- * admin panel or API — see docs/architecture/decisions/0008-github-pages-static-export.md.
- * The default (unset) build is the normal server build with the CMS intact.
+ * This is a proof-of-concept target only: a static export cannot run the Payload admin
+ * panel or API, because both need a server. The default (unset) build is the normal
+ * server build with the CMS intact.
  */
 const isStaticExport = process.env.STATIC_EXPORT === 'true'
 

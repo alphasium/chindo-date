@@ -11,8 +11,9 @@
 # For this proof of concept that content comes from `npm run seed`, which is the
 # mockup copy transcribed into src/seed/. That means edits made in a local admin
 # panel are NOT reflected here: the deployed site shows the seed, nothing else.
-# See docs/architecture/decisions/0008-github-pages-static-export.md for why this
-# is accepted for a PoC and rejected as the production architecture.
+# That is accepted for a proof of concept and rejected as the production
+# architecture — the reasoning is in the project's ADRs, which are maintained
+# outside this repository.
 
 name: Deploy to GitHub Pages
 
@@ -39,9 +40,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Search engines are opt-in. This is a proof of concept on a temporary URL, so
-  # it must not be indexed. robots.ts emits a blanket Disallow unless this is
-  # exactly 'true' (src/app/robots.ts).
+  # Search engines are opt-in. This is a proof of concept on a temporary URL, so it
+  # must not be indexed.
+  #
+  # The control that actually applies here is the `noindex` robots META TAG emitted
+  # from src/app/(chindo)/layout.tsx, not robots.txt: RFC 9309 requires robots.txt at
+  # the top-level path of the host, and a project Pages site is served from a subpath,
+  # so /<repo>/robots.txt is never fetched by a crawler. scripts/verify-static.sh
+  # asserts the meta tag on every exported page.
   NEXT_PUBLIC_ALLOW_INDEXING: 'false'
 
 jobs:

@@ -5,8 +5,8 @@
  * reference/Chindo_Date_Prototype.html. The point of seeding is that the client
  * opens the admin panel and immediately sees their own words, not lorem ipsum.
  *
- * Where the two mockups disagree (plan Conflict #1) the richer visual mockup wins
- * and the difference is noted inline, because it is the client's call to settle.
+ * Where the two mockups disagree the richer visual mockup wins and the difference is
+ * noted inline, because it is the client's call to settle.
  */
 
 /** Minimal valid Lexical document for a run of plain paragraphs. */
