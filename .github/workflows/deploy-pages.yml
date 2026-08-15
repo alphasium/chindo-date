@@ -18,7 +18,11 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [master]
+    # Must be the repository's default branch. GitHub creates the `github-pages`
+    # environment with a deployment branch policy naming the default branch only, so
+    # a run from any other branch builds fine and is then refused at the deploy job
+    # with no step output — a failure that reads as an infrastructure fault.
+    branches: [main]
   # Lets the site be rebuilt without a code change — the useful case is
   # re-running after content or environment changes.
   workflow_dispatch:
