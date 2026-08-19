@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
+import { getPayload } from 'payload'
 import { redirect } from 'next/navigation'
 
 import { LogoutButton } from './LogoutButton'
+import { MembershipCards } from './MembershipCards'
 import { Wordmark } from '@/components/Brand'
 import { ageFrom, memberLabel } from '@/lib/member'
+import { membershipSummary } from '@/lib/membership'
 import { getMember } from '@/lib/session'
+import configPromise from '@/payload.config'
 
 export const metadata: Metadata = { title: 'Portal Member' }
 
@@ -17,10 +21,12 @@ const VERIFICATION_LABEL: Record<string, string> = {
 /**
  * The member's own page.
  *
- * Stage 1 shows only what a member record actually holds. The package, the remaining
- * introductions and the guarantee countdown in the client's mockup all come from the
- * membership record, which is not designed yet — so they are absent rather than filled
- * with plausible-looking numbers.
+ * Reads run through Payload's local API in-process, with the member's own session, which is
+ * lane 1 of ADR-0012 — no HTTP hop, and the collection access rules are still the gate.
+ *
+ * The membership cards are computed from the entitlement ledger on every render (ADR-0013).
+ * The one line still missing from the client's mockup is "1 sedang berjalan", which counts
+ * introductions in flight and needs Stage 4.
  */
 export default async function PortalPage() {
   const member = await getMember()
@@ -29,10 +35,12 @@ export default async function PortalPage() {
   // not for the data (ADR-0012).
   if (!member) redirect('/masuk')
 
+  const payload = await getPayload({ config: await configPromise })
+  const summary = await membershipSummary(payload, member.id)
   const age = ageFrom(member.birthDate)
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
+    <main className="mx-auto max-w-3xl px-6 py-16">
       <header className="mb-10 flex items-center justify-between">
         <Wordmark />
         <LogoutButton />
@@ -71,10 +79,7 @@ export default async function PortalPage() {
         </div>
       </dl>
 
-      <p className="mt-8 font-body text-sm leading-relaxed text-ink-soft">
-        Paket, sisa jatah perkenalan dan jaminan 90 hari akan tampil di sini setelah data
-        keanggotaan tersedia.
-      </p>
+      <MembershipCards summary={summary} />
     </main>
   )
 }

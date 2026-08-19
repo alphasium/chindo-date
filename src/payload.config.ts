@@ -7,13 +7,16 @@ import sharp from 'sharp'
 
 import { Bundles } from './collections/Bundles'
 import { CatalogProfiles } from './collections/CatalogProfiles'
+import { EntitlementEvents } from './collections/EntitlementEvents'
 import { FaqItems } from './collections/FaqItems'
 import { Media } from './collections/Media'
 import { Members } from './collections/Members'
+import { Memberships } from './collections/Memberships'
 import { Packages } from './collections/Packages'
 import { Pages } from './collections/Pages'
 import { SuccessStories } from './collections/SuccessStories'
 import { Users } from './collections/Users'
+import { oneActiveMembershipPerMember } from './db/schemaHooks'
 import { buildEmailAdapter } from './email'
 import { LandingPage } from './globals/LandingPage'
 import { SiteSettings } from './globals/SiteSettings'
@@ -77,6 +80,9 @@ export default buildConfig({
     Pages,
     // People
     Members,
+    // What a member bought, and every change to their quota (ADR-0013)
+    Memberships,
+    EntitlementEvents,
     // Infrastructure
     Media,
     Users,
@@ -101,6 +107,13 @@ export default buildConfig({
      * the migrations are the only source of schema, so pushing is wrong there anyway.
      */
     push: process.env.CI !== 'true',
+    /*
+     * Constraints the collection config cannot express, declared as part of the schema so
+     * that dev push, migration generation and the drift check all see the same thing. A
+     * constraint written only into a migration is dropped by the next dev push and nothing
+     * reports it. See src/db/schemaHooks.ts.
+     */
+    afterSchemaInit: [oneActiveMembershipPerMember],
   }),
   graphQL: {
     // This is Payload's default. Pinned explicitly because the playground template

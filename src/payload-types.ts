@@ -75,6 +75,8 @@ export interface Config {
     'faq-items': FaqItem;
     pages: Page;
     members: Member;
+    memberships: Membership;
+    'entitlement-events': EntitlementEvent;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -91,6 +93,8 @@ export interface Config {
     'faq-items': FaqItemsSelect<false> | FaqItemsSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     members: MembersSelect<false> | MembersSelect<true>;
+    memberships: MembershipsSelect<false> | MembershipsSelect<true>;
+    'entitlement-events': EntitlementEventsSelect<false> | EntitlementEventsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -430,6 +434,85 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Satu baris per pembelian. Jatah perkenalan tidak disimpan di sini — lihat Catatan Jatah Perkenalan.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships".
+ */
+export interface Membership {
+  id: number;
+  member: number | Member;
+  /**
+   * Dibaca untuk namanya. Ketentuannya (durasi, jatah, jaminan) disalin ke baris ini saat diaktifkan, bukan dibaca ulang setiap saat.
+   */
+  package: number | Package;
+  /**
+   * Tidak ada status "kedaluwarsa": berakhir dihitung dari tanggal berakhir, bukan disetel seseorang.
+   */
+  status: 'menunggu_bayar' | 'aktif' | 'dibatalkan' | 'digantikan';
+  grantReason: 'pembayaran' | 'upgrade' | 'manual' | 'migrasi';
+  /**
+   * Diisi otomatis saat status menjadi Aktif bila dikosongkan.
+   */
+  startedAt?: string | null;
+  /**
+   * Disalin dari durasi paket saat diaktifkan. Boleh diubah manual untuk memperpanjang satu member — perubahan pada paket tidak akan mengubahnya.
+   */
+  expiresAt?: string | null;
+  /**
+   * Disalin dari paket saat diaktifkan. 0 = tanpa jaminan.
+   */
+  guaranteeDays?: number | null;
+  /**
+   * Titik awal hitungan mundur jaminan. Terpisah dari tanggal mulai karena "90 hari sejak kapan" masih menunggu jawaban klien.
+   */
+  guaranteeStartedAt?: string | null;
+  /**
+   * Terisi otomatis dari staf yang mengaktifkan.
+   */
+  grantedBy?: (number | null) | User;
+  /**
+   * Diisi saat upgrade, menunjuk ke keanggotaan yang digantikan, agar rantai upgrade dapat ditelusuri.
+   */
+  supersedes?: (number | null) | Membership;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Catatan permanen. Baris yang sudah dibuat tidak dapat diubah atau dihapus — koreksi dilakukan dengan menambah catatan baru yang membatalkannya.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "entitlement-events".
+ */
+export interface EntitlementEvent {
+  id: number;
+  /**
+   * Disalin dari keanggotaan agar seluruh riwayat seorang member dapat dibaca dalam satu kueri.
+   */
+  member: number | Member;
+  membership: number | Membership;
+  type: 'granted' | 'carried_over' | 'consumed' | 'returned' | 'forfeited' | 'revoked';
+  /**
+   * Bertanda. +3 saat paket diberikan, −1 saat satu perkenalan terpakai. Sisa jatah adalah jumlah seluruh baris.
+   */
+  delta: number;
+  /**
+   * Wajib. Baris tanpa penjelasan tidak berguna dalam sengketa — dan sengketa adalah alasan catatan ini ada.
+   */
+  reason: string;
+  /**
+   * Kosong bila dicatat otomatis oleh sistem.
+   */
+  actor?: (number | null) | User;
+  /**
+   * Terpisah dari waktu pencatatan, agar kejadian minggu lalu dapat dicatat dengan tanggal sebenarnya.
+   */
+  occurredAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
@@ -499,6 +582,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'members';
         value: number | Member;
+      } | null)
+    | ({
+        relationTo: 'memberships';
+        value: number | Membership;
+      } | null)
+    | ({
+        relationTo: 'entitlement-events';
+        value: number | EntitlementEvent;
       } | null)
     | ({
         relationTo: 'media';
@@ -711,6 +802,40 @@ export interface MembersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships_select".
+ */
+export interface MembershipsSelect<T extends boolean = true> {
+  member?: T;
+  package?: T;
+  status?: T;
+  grantReason?: T;
+  startedAt?: T;
+  expiresAt?: T;
+  guaranteeDays?: T;
+  guaranteeStartedAt?: T;
+  grantedBy?: T;
+  supersedes?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "entitlement-events_select".
+ */
+export interface EntitlementEventsSelect<T extends boolean = true> {
+  member?: T;
+  membership?: T;
+  type?: T;
+  delta?: T;
+  reason?: T;
+  actor?: T;
+  occurredAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

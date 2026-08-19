@@ -86,5 +86,29 @@ export const selfOrStaff: Access = ({ req }) => {
   return false
 }
 
+/**
+ * A member may read rows that belong to them; staff may read any. Nobody else reads anything.
+ *
+ * The member-record equivalent of `selfOrStaff`, for collections that point AT a member
+ * rather than being one — `memberships` and `entitlement-events`. Same reason for returning
+ * a `where` rather than `true`: it constrains list queries, so a member asking for "all
+ * memberships" receives only their own.
+ */
+export const memberScopedOrStaff: Access = ({ req }) => {
+  const user = req.user as RequestUser
+  if (isStaff(user)) return true
+  if (isMember(user) && user?.id != null) return { member: { equals: user.id } }
+  return false
+}
+
+/**
+ * Nobody, ever — not a member, not a matchmaker, not an admin.
+ *
+ * For append-only collections. "Admins only" would not be append-only; it would be a log
+ * whose custodian can edit it, which is worth nothing in the dispute it exists for
+ * (ADR-0013). Corrections are made by writing a compensating event.
+ */
+export const never: Access = () => false
+
 /** Field-level equivalent of `staff`, for fields a member must not see on their own record. */
 export const staffFieldOnly: FieldAccess = ({ req }) => isStaff(req.user as RequestUser)

@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { cleanupTestMember, seedTestMember, testMember } from '../helpers/seedMember'
+import {
+  cleanupTestMember,
+  seedTestMember,
+  seedTestMembership,
+  testMember,
+  testPackage,
+} from '../helpers/seedMember'
 
 /**
  * What these catch: the member area failing open.
@@ -40,10 +46,12 @@ async function submitLogin(page: Page, password: string) {
 }
 
 let memberCode: string
+let quota: { granted: number; remaining: number }
 
 test.describe('Member area', () => {
   test.beforeAll(async () => {
     memberCode = await seedTestMember()
+    quota = await seedTestMembership()
   })
 
   test.afterAll(async () => {
@@ -73,6 +81,24 @@ test.describe('Member area', () => {
     await page.waitForURL(/\/portal$/)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(testMember.displayName)
     await expect(page.locator('body')).toContainText(memberCode)
+  })
+
+  test('shows the membership cards computed from the entitlement ledger', async ({ page }) => {
+    /*
+     * The end-to-end proof of ADR-0013: no total is stored anywhere, so this number exists
+     * only if the page summed the ledger. The seed grants 3 and consumes 1, so a page that
+     * echoed the package quota straight from `packages` would render "3 dari 3" and fail here.
+     */
+    await submitLogin(page, testMember.password)
+    await page.waitForURL(/\/portal$/)
+
+    const body = page.locator('body')
+    await expect(body).toContainText(testPackage.namePinyin)
+    await expect(body).toContainText(`${quota.remaining} dari ${quota.granted}`)
+    await expect(body).toContainText(`Jaminan Match ${testPackage.guaranteeDays} Hari`)
+    // The countdown is derived from the guarantee start, so it must be a real remaining
+    // figure rather than the package's full 90.
+    await expect(body).toContainText(/\d+ hari tersisa/)
   })
 
   test('does not let a signed-in member reach the admin panel', async ({ page }) => {
