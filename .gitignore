@@ -42,6 +42,10 @@ next-env.d.ts
 
 /media
 
+# Email file sink — every message the app "sends" in development. Contains recipient
+# addresses, which are personal data, and is never a deployment artifact.
+/.mail/
+
 # Playwright
 node_modules/
 /test-results/
@@ -49,6 +53,12 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 screenshots/
+
+# Agent instruction files written by `next dev` on every run
+# (node_modules/next/dist/server/lib/generate-agent-files.js). Tool output, not source,
+# and this repository is public — see the exclusions below.
+/AGENTS.md
+/CLAUDE.md
 
 # --- Public repository exclusions -------------------------------------------
 #

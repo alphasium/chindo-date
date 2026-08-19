@@ -103,6 +103,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Needs no database, so it runs before the migration step. A schema change that was
+      # pushed into a local database and never written as a migration does not exist for
+      # any other environment — including this one, which builds the published site.
+      # See scripts/check-migrations.sh.
+      - name: Check for unrecorded schema changes
+        run: npm run db:check
+
       # ORDER MATTERS: migrate before anything else that boots Payload.
       #
       # Outside NODE_ENV=production the Postgres adapter pushes the schema straight

@@ -1,0 +1,112 @@
+# Verification for every branch and pull request.
+#
+# The Pages workflow (deploy-pages.yml) runs its own checks before publishing, so this
+# one deliberately skips pushes to main — main is covered there, and running both would
+# double every run for no extra signal.
+#
+# The one check that exists only here and there: `npm run db:check`. Local development
+# pushes schema changes straight into Postgres without writing a migration
+# (see `push` in src/payload.config.ts), and a server builds its schema from
+# src/migrations/ alone. This is what stops that gap reaching a deploy.
+
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch. A superseded run is cancelled — unlike the deploy workflow,
+  # nothing here is published, so losing an in-flight run costs nothing.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: chindo
+          POSTGRES_PASSWORD: chindo
+          POSTGRES_DB: chindo_date
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Throwaway database inside this job. Not a secret, and it reaches nothing outside
+      # the runner.
+      DATABASE_URL: postgres://chindo:chindo@localhost:5432/chindo_date
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      # Written to disk, never sent. tests/int/email.int.spec.ts asserts the message is
+      # real and complete, which is only possible because nothing leaves the runner.
+      EMAIL_TRANSPORT: file
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches the engines.node floor in package.json (>=20.9.0).
+          node-version: 22
+          cache: npm
+
+      - name: Generate a per-run Payload secret
+        # Signs sessions and reset tokens. The database is destroyed with the job, so a
+        # fresh random value per run is correct and keeps a secret out of a public repo.
+        run: echo "PAYLOAD_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # First, because it needs no database and it is the check most likely to catch a
+      # mistake that would otherwise only appear at deploy time.
+      - name: Check for unrecorded schema changes
+        run: npm run db:check
+
+      - name: Apply database migrations
+        # Before anything else that boots Payload — see the note in deploy-pages.yml.
+        run: npm run payload -- migrate
+
+      - name: Seed content
+        run: npm run seed
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit and integration tests
+        run: npm run test:int
+
+      - name: Install Playwright browser
+        # Firefox only — playwright.config.ts defines a single project.
+        run: npx playwright install --with-deps firefox
+
+      - name: End-to-end tests
+        # Playwright starts `npm run dev` itself (webServer in playwright.config.ts).
+        # These are the tests that prove the content guards and, from Phase 2 onward, the
+        # access rules hold against a running server rather than only in unit tests.
+        run: npm run test:e2e
+
+      - name: Upload the Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

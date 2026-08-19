@@ -107,7 +107,12 @@ rm -rf .next out
 echo "[BUILD] Base path: '${NEXT_PUBLIC_BASE_PATH:-<none>}'"
 echo "[BUILD] Site URL:  '${NEXT_PUBLIC_SITE_URL:-<unset>}'"
 
+# EMAIL_ALLOW_FILE_SINK: `next build` runs with NODE_ENV=production, and src/email
+# refuses to boot in production with the file-sink transport — a server that cannot send
+# password-reset mail should fail loudly rather than at the first reset. A static export
+# has no server and sends no mail at all, so the refusal does not apply here.
 STATIC_EXPORT=true \
+EMAIL_ALLOW_FILE_SINK=true \
 NODE_OPTIONS="--no-deprecation --max-old-space-size=8000" \
   npx next build
 

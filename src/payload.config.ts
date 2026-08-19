@@ -13,6 +13,7 @@ import { Packages } from './collections/Packages'
 import { Pages } from './collections/Pages'
 import { SuccessStories } from './collections/SuccessStories'
 import { Users } from './collections/Users'
+import { buildEmailAdapter } from './email'
 import { LandingPage } from './globals/LandingPage'
 import { SiteSettings } from './globals/SiteSettings'
 
@@ -28,7 +29,32 @@ if (!process.env.DATABASE_URL) {
   throw new Error('[CONFIG][ERROR] DATABASE_URL is not set. Copy .env.example to .env.')
 }
 
+/**
+ * The origin this instance is served from.
+ *
+ * Payload needs it for session cookies, CSRF checks and admin redirects, none of which
+ * can be inferred once the site is not on localhost. It comes from the same variable the
+ * public site already uses for canonical URLs, so there is one origin, not two that can
+ * disagree. The localhost fallback matches src/brands/chindo.ts.
+ */
+const serverURL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'http://localhost:3000'
+
 export default buildConfig({
+  serverURL,
+  /*
+   * Allowlists, not wildcards. Admin and public site share one origin today; a split
+   * (an app subdomain, a custom domain in front of the CMS) adds entries here rather
+   * than opening this up. `csrf` is what stops another site posting to Payload with a
+   * member's cookie once member auth exists.
+   */
+  cors: [serverURL],
+  csrf: [serverURL],
+  /*
+   * Transport chosen in src/email — the file sink in development, SMTP in production,
+   * and a hard boot failure if a production deploy forgets to configure one. Payload's
+   * default is to log mail to the console, which sends nothing and looks fine.
+   */
+  email: await buildEmailAdapter(),
   admin: {
     user: Users.slug,
     importMap: {
