@@ -63,6 +63,7 @@ export type SupportedTimezones =
 
 export interface Config {
   auth: {
+    members: MemberAuthOperations;
     users: UserAuthOperations;
   };
   blocks: {};
@@ -73,6 +74,7 @@ export interface Config {
     'success-stories': SuccessStory;
     'faq-items': FaqItem;
     pages: Page;
+    members: Member;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -88,6 +90,7 @@ export interface Config {
     'success-stories': SuccessStoriesSelect<false> | SuccessStoriesSelect<true>;
     'faq-items': FaqItemsSelect<false> | FaqItemsSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -111,10 +114,28 @@ export interface Config {
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: Member | User;
   jobs: {
     tasks: unknown;
     workflows: unknown;
+  };
+}
+export interface MemberAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
   };
 }
 export interface UserAuthOperations {
@@ -291,23 +312,92 @@ export interface Page {
   createdAt: string;
 }
 /**
+ * Data pribadi member. Kartu katalog publik ada di koleksi Katalog Jodoh, terpisah dan hanya tayang dengan persetujuan tertulis.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "members".
  */
-export interface Media {
+export interface Member {
   id: number;
-  alt: string;
+  /**
+   * Dibuat otomatis. Identitas publik member — tidak pernah diubah.
+   */
+  code?: string | null;
+  honorific: 'Ko' | 'Ci';
+  /**
+   * Tidak pernah ditampilkan kepada member lain.
+   */
+  fullName: string;
+  /**
+   * Yang tampil di portal member dan daftar staf.
+   */
+  displayName: string;
+  /**
+   * Usia dihitung dari tanggal ini, tidak pernah disimpan terpisah.
+   */
+  birthDate: string;
+  /**
+   * Format E.164 tanpa tanda +. Unik: satu orang dengan beberapa akun juga memiliki beberapa jatah perkenalan.
+   */
+  whatsapp: string;
+  city: string;
+  /**
+   * Bukan status keanggotaan. Akun ditangguhkan kehilangan akses meski masa paket masih berjalan.
+   */
+  accountStatus: 'active' | 'suspended' | 'closed';
+  verification: 'belum' | 'menunggu_wawancara' | 'terverifikasi';
+  verifiedBy?: (number | null) | User;
+  verifiedAt?: string | null;
+  /**
+   * Hanya staf. Jangan pernah mencatat nomor atau foto KTP di sini — verifikasi mencatat bahwa wawancara terjadi, bukan dokumennya.
+   */
+  interviewNotes?: string | null;
+  /**
+   * Atribut member sendiri. Inilah yang nantinya mengisi kartu Katalog Jodoh.
+   */
+  profile?: {
+    occupation?: string | null;
+    education?: string | null;
+    relationshipGoal?: ('marriage' | 'serious') | null;
+    familyValues?: string | null;
+    /**
+     * Menjadi pilihan tetap setelah template biodata klien diterima.
+     */
+    marriageReadiness?: string | null;
+  };
+  /**
+   * Yang dicari member. Dasar kerja matchmaker, dan tolok ukur jaminan 90 hari ("rekomendasi sesuai kriteria").
+   */
+  criteria?: {
+    ageMin?: number | null;
+    ageMax?: number | null;
+    cities?:
+      | {
+          city: string;
+          id?: string | null;
+        }[]
+      | null;
+    relationshipGoal?: ('marriage' | 'serious') | null;
+    notes?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'members';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -315,6 +405,11 @@ export interface Media {
  */
 export interface User {
   id: number;
+  name?: string | null;
+  /**
+   * Admin: akses penuh. Matchmaker: mengelola member dan perkenalan. Akun tanpa peran tidak dapat membuka panel admin.
+   */
+  roles: ('admin' | 'matchmaker')[];
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -333,6 +428,25 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  alt: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -383,6 +497,10 @@ export interface PayloadLockedDocument {
         value: number | Page;
       } | null)
     | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
@@ -391,10 +509,15 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'members';
+        value: number | Member;
+      }
+    | {
+        relationTo: 'users';
+        value: number | User;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -404,10 +527,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'members';
+        value: number | Member;
+      }
+    | {
+        relationTo: 'users';
+        value: number | User;
+      };
   key?: string | null;
   value?:
     | {
@@ -529,6 +657,63 @@ export interface PagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  code?: T;
+  honorific?: T;
+  fullName?: T;
+  displayName?: T;
+  birthDate?: T;
+  whatsapp?: T;
+  city?: T;
+  accountStatus?: T;
+  verification?: T;
+  verifiedBy?: T;
+  verifiedAt?: T;
+  interviewNotes?: T;
+  profile?:
+    | T
+    | {
+        occupation?: T;
+        education?: T;
+        relationshipGoal?: T;
+        familyValues?: T;
+        marriageReadiness?: T;
+      };
+  criteria?:
+    | T
+    | {
+        ageMin?: T;
+        ageMax?: T;
+        cities?:
+          | T
+          | {
+              city?: T;
+              id?: T;
+            };
+        relationshipGoal?: T;
+        notes?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -550,6 +735,8 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  roles?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

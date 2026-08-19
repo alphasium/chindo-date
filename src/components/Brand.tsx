@@ -36,7 +36,14 @@ export function Wordmark({ onDark = false }: { onDark?: boolean }) {
     <span
       className={`font-display text-xl tracking-wide ${onDark ? 'text-cream' : 'text-maroon'}`}
     >
-      {first} <span className={onDark ? 'text-gold-light' : 'text-gold'}>{second}</span>
+      {/*
+        `gold-dark`, not `gold`, on light backgrounds. --color-gold (#b08d57) on cream is
+        2.89:1 — below the 4.5:1 WCAG AA minimum for text this size. The public nav hid the
+        problem from axe by sitting on a semi-transparent background, which axe reports as
+        "incomplete" rather than as a violation; the member pages have an opaque background
+        and failed immediately. --color-gold-dark reaches 4.59:1 on --color-cream.
+      */}
+      {first} <span className={onDark ? 'text-gold-light' : 'text-gold-dark'}>{second}</span>
     </span>
   )
 }

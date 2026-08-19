@@ -38,6 +38,8 @@ fi
 
 PAYLOAD_DIR='src/app/(payload)'
 PAYLOAD_STASH='.stash-payload-routes'
+MEMBER_DIR='src/app/(member)'
+MEMBER_STASH='.stash-member-routes'
 SLUG_DIR='src/app/(chindo)/[slug]'
 SLUG_STASH='.stash-slug-route'
 
@@ -58,13 +60,14 @@ restore_one() {
 }
 
 restore() {
-  # Run both even if the first fails, so one bad state does not strand the other.
+  # Run all of them even if one fails, so a single bad state does not strand the others.
   restore_one "$PAYLOAD_STASH" "$PAYLOAD_DIR" || true
+  restore_one "$MEMBER_STASH" "$MEMBER_DIR" || true
   restore_one "$SLUG_STASH" "$SLUG_DIR" || true
 }
 trap restore EXIT INT TERM
 
-for stash in "$PAYLOAD_STASH" "$SLUG_STASH"; do
+for stash in "$PAYLOAD_STASH" "$MEMBER_STASH" "$SLUG_STASH"; do
   if [[ -d "$stash" ]]; then
     echo "[BUILD][ERROR] $stash already exists — a previous run did not clean up." >&2
     echo "[BUILD][ERROR] Inspect it and move it back manually before retrying." >&2
@@ -76,7 +79,7 @@ done
 # can leave a route group moved aside. The stash directories are gitignored, and a
 # repo with no commits shows no deletion in `git status` — so the absence is silent.
 # Fail loudly here instead of building a site that is quietly missing its CMS.
-for required in "$PAYLOAD_DIR" "$SLUG_DIR"; do
+for required in "$PAYLOAD_DIR" "$MEMBER_DIR" "$SLUG_DIR"; do
   if [[ ! -d "$required" ]]; then
     echo "[BUILD][ERROR] $required not found." >&2
     echo "[BUILD][ERROR] Either this is the wrong directory, or a previous build was" >&2
@@ -87,6 +90,13 @@ done
 
 echo "[BUILD] Excluding $PAYLOAD_DIR from the static export"
 mv "$PAYLOAD_DIR" "$PAYLOAD_STASH"
+
+# Every page in the member area reads the session cookie, which `output: 'export'` cannot
+# do — the same reason the Payload route group is excluded. The member area therefore does
+# not exist on the Pages demo at all: that artifact is the marketing site, and the real
+# application runs on a server. See ADR-0012.
+echo "[BUILD] Excluding $MEMBER_DIR from the static export"
+mv "$MEMBER_DIR" "$MEMBER_STASH"
 
 # `output: 'export'` fails when a dynamic route generates zero paths. /[slug] serves
 # only PUBLISHED content pages, and all three legal pages are correctly unpublished

@@ -38,7 +38,7 @@ describe('email transport', () => {
     await payload.delete({ collection: 'users', where: { email: { equals: TEST_EMAIL } } })
     await payload.create({
       collection: 'users',
-      data: { email: TEST_EMAIL, password: TEST_PASSWORD },
+      data: { email: TEST_EMAIL, password: TEST_PASSWORD, roles: ['admin'] },
     })
   })
 

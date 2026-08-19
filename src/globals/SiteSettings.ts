@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { anyone, authenticated } from '@/access'
+import { anyone, staff } from '@/access'
 
 /**
  * Commercial and cross-brand constants that are not page copy.
@@ -12,7 +12,7 @@ import { anyone, authenticated } from '@/access'
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: 'Pengaturan Situs',
-  access: { read: anyone, update: authenticated },
+  access: { read: anyone, update: staff },
   fields: [
     {
       name: 'kciLifetimePrice',

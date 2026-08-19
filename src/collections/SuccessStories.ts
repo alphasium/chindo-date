@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { authenticated } from '@/access'
+import { isStaff, staff } from '@/access'
 
 /**
  * Testimonials shown in the "Success Stories" section.
@@ -23,12 +23,14 @@ export const SuccessStories: CollectionConfig = {
   labels: { singular: 'Success Story', plural: 'Success Stories' },
   access: {
     read: ({ req }) => {
-      if (req.user) return true
+      // `isStaff`, not `req.user`: members are signed in too, and an unapproved
+      // testimonial is not theirs to read either.
+      if (isStaff(req.user)) return true
       return { published: { equals: true } }
     },
-    create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    create: staff,
+    update: staff,
+    delete: staff,
   },
   defaultSort: 'order',
   admin: {

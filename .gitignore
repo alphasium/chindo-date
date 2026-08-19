@@ -75,4 +75,5 @@ session-*.txt
 # Deliberately unanchored: a stash that ends up nested inside src/ must be ignored
 # too, or an interrupted build commits a duplicate copy of the route group.
 .stash-payload-routes/
+.stash-member-routes/
 .stash-slug-route/

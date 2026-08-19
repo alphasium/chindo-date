@@ -1,0 +1,51 @@
+import type { Metadata } from 'next'
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google'
+
+import { chindo } from '@/brands/chindo'
+// The palette and type scale live in one file (ADR-0003). Importing the public site's
+// stylesheet here keeps the member area on the same tokens rather than starting a second
+// definition that drifts.
+import '../(chindo)/styles.css'
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-fraunces',
+  fallback: ['Georgia', 'Times New Roman', 'serif'],
+})
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-jakarta',
+  fallback: ['Calibri', 'Candara', 'Segoe UI', 'system-ui', 'sans-serif'],
+})
+
+/*
+ * The member area is never indexed, and unlike the public site this is not a flag.
+ *
+ * Every page here is either a login form or personal data behind one. There is no
+ * NEXT_PUBLIC_ALLOW_INDEXING check because there is no deployment where indexing these is
+ * correct — a switch would only be a way to get it wrong.
+ */
+export const metadata: Metadata = {
+  metadataBase: new URL(chindo.siteUrl),
+  robots: { index: false, follow: false },
+  title: {
+    default: `Portal Member — ${chindo.name}`,
+    template: `%s — ${chindo.name}`,
+  },
+}
+
+export default function MemberLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang={chindo.htmlLang} className={`${fraunces.variable} ${jakarta.variable}`}>
+      {/*
+        `cream`, not `cream-alt`: the wordmark's gold-dark clears WCAG AA on cream (4.59:1)
+        but not on the slightly darker cream-alt (4.21:1). The page background is a
+        contrast decision here, not only a visual one.
+      */}
+      <body className="bg-cream">{children}</body>
+    </html>
+  )
+}

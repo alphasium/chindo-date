@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { authenticated } from '@/access'
+import { isStaff, staff } from '@/access'
 
 /**
  * Anonymised "Katalog Jodoh" cards shown on the public landing page.
@@ -28,12 +28,16 @@ export const CatalogProfiles: CollectionConfig = {
   labels: { singular: 'Profil Katalog', plural: 'Katalog Jodoh' },
   access: {
     read: ({ req }) => {
-      if (req.user) return true
+      // `isStaff`, not `req.user`. Members are signed in as well, and widening this to
+      // "any logged-in user" would publish every real profile to every member the moment
+      // member accounts exist — the precise failure the isDemo guard was written against.
+      // Member access to the full catalogue is Stage 2 and is a deliberate change here.
+      if (isStaff(req.user)) return true
       return { isDemo: { equals: true } }
     },
-    create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    create: staff,
+    update: staff,
+    delete: staff,
   },
   defaultSort: 'order',
   admin: {

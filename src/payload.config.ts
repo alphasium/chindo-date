@@ -9,6 +9,7 @@ import { Bundles } from './collections/Bundles'
 import { CatalogProfiles } from './collections/CatalogProfiles'
 import { FaqItems } from './collections/FaqItems'
 import { Media } from './collections/Media'
+import { Members } from './collections/Members'
 import { Packages } from './collections/Packages'
 import { Pages } from './collections/Pages'
 import { SuccessStories } from './collections/SuccessStories'
@@ -56,6 +57,11 @@ export default buildConfig({
    */
   email: await buildEmailAdapter(),
   admin: {
+    /*
+     * Exactly one collection may log into the admin panel. Keeping it `users` is what
+     * closes the CMS to members — not a role check, but the shape of the config. See
+     * ADR-0010.
+     */
     user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname),
@@ -69,6 +75,8 @@ export default buildConfig({
     SuccessStories,
     FaqItems,
     Pages,
+    // People
+    Members,
     // Infrastructure
     Media,
     Users,

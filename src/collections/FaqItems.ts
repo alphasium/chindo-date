@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { authenticated, publishedOrAuthenticated } from '@/access'
+import { publishedOrStaff, staff } from '@/access'
 
 /**
  * FAQ entries.
@@ -16,10 +16,10 @@ export const FaqItems: CollectionConfig = {
   slug: 'faq-items',
   labels: { singular: 'FAQ', plural: 'FAQ' },
   access: {
-    read: publishedOrAuthenticated,
-    create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    read: publishedOrStaff,
+    create: staff,
+    update: staff,
+    delete: staff,
   },
   defaultSort: 'order',
   admin: {

@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { authenticated, publishedOrAuthenticated } from '@/access'
+import { publishedOrStaff, staff } from '@/access'
 
 /**
  * Standalone content pages — in Phase 1 this means the legal pages the footer of
@@ -16,10 +16,10 @@ export const Pages: CollectionConfig = {
   slug: 'pages',
   labels: { singular: 'Halaman', plural: 'Halaman' },
   access: {
-    read: publishedOrAuthenticated,
-    create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    read: publishedOrStaff,
+    create: staff,
+    update: staff,
+    delete: staff,
   },
   admin: {
     useAsTitle: 'title',

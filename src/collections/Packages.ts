@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { anyone, authenticated } from '@/access'
+import { anyone, staff } from '@/access'
 
 /**
  * Chindo Date membership tiers.
@@ -18,7 +18,7 @@ import { anyone, authenticated } from '@/access'
 export const Packages: CollectionConfig = {
   slug: 'packages',
   labels: { singular: 'Paket', plural: 'Paket Membership' },
-  access: { read: anyone, create: authenticated, update: authenticated, delete: authenticated },
+  access: { read: anyone, create: staff, update: staff, delete: staff },
   defaultSort: 'order',
   admin: {
     useAsTitle: 'namePinyin',

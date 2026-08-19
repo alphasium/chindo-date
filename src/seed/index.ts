@@ -92,7 +92,9 @@ async function run() {
     if (existing.docs.length === 0) {
       await payload.create({
         collection: 'users',
-        data: { email: adminEmail, password: adminPassword },
+        // `roles` is explicit: the seeded account is the first admin, and a staff user
+        // with no role cannot open the panel (see src/access).
+        data: { email: adminEmail, password: adminPassword, roles: ['admin'] },
       })
       log.info(`[SEED] Created admin user email=${adminEmail}`)
     } else {

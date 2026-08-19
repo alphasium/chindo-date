@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { anyone, authenticated } from '@/access'
+import { anyone, staff } from '@/access'
 import { formatRupiah } from '@/lib/money'
 
 /**
@@ -20,7 +20,7 @@ import { formatRupiah } from '@/lib/money'
 export const Bundles: CollectionConfig = {
   slug: 'bundles',
   labels: { singular: 'Paket Gerbang', plural: 'Paket Gerbang' },
-  access: { read: anyone, create: authenticated, update: authenticated, delete: authenticated },
+  access: { read: anyone, create: staff, update: staff, delete: staff },
   defaultSort: 'order',
   admin: {
     useAsTitle: 'name',

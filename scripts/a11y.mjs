@@ -111,7 +111,10 @@ async function ensureServer() {
   )
 }
 
-const PAGES = ['/']
+// The member area's public entry points are audited too: they are new UI, and
+// conventions.md requires zero violations. Pages behind the login need a session, so they
+// are checked by hand until there is a signed-in audit path.
+const PAGES = ['/', '/masuk', '/lupa-sandi']
 const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 900 },
   { name: 'desktop', width: 1440, height: 1200 },

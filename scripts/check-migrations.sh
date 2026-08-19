@@ -34,16 +34,10 @@ if [[ ! -d "$MIGRATIONS_DIR" ]]; then
   exit 1
 fi
 
-# A dirty migrations directory makes the result unreadable: a file left over from a real
-# `migrate:create` is indistinguishable from one this check generated, and the cleanup
-# below would delete the developer's work. Refuse rather than guess.
-if [[ -n "$(git status --porcelain -- "$MIGRATIONS_DIR")" ]]; then
-  echo "[MIGRATE][ERROR] $MIGRATIONS_DIR has uncommitted changes:" >&2
-  git status --short -- "$MIGRATIONS_DIR" >&2
-  echo "[MIGRATE][ERROR] Commit or stash them, then re-run. This check refuses to run" >&2
-  echo "[MIGRATE][ERROR] against a dirty directory because it deletes what it generates." >&2
-  exit 1
-fi
+# Uncommitted migrations are fine — that is the normal state between writing one and
+# committing it, and this check has to be runnable then. Nothing here consults git: the
+# cleanup deletes only files that appear DURING this run, and index.ts is restored from a
+# byte-exact copy taken below. A developer's work is never in that set.
 
 # src/payload.config.ts refuses to boot without these. migrate:create never opens a
 # connection (payload init runs with disableDBConnect), so the values only have to exist.

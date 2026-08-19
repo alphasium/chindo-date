@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { anyone, authenticated } from '@/access'
+import { anyone, staff } from '@/access'
 import { landingBlocks } from '@/blocks/config'
 
 /**
@@ -14,7 +14,7 @@ import { landingBlocks } from '@/blocks/config'
 export const LandingPage: GlobalConfig = {
   slug: 'landing-page',
   label: 'Halaman Depan',
-  access: { read: anyone, update: authenticated },
+  access: { read: anyone, update: staff },
   admin: {
     description:
       'Susunan halaman depan. Blok dapat diurutkan ulang dan disembunyikan tanpa deploy.',
