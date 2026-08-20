@@ -77,6 +77,8 @@ export interface Config {
     members: Member;
     memberships: Membership;
     'entitlement-events': EntitlementEvent;
+    introductions: Introduction;
+    'introduction-events': IntroductionEvent;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -99,6 +101,8 @@ export interface Config {
     members: MembersSelect<false> | MembersSelect<true>;
     memberships: MembershipsSelect<false> | MembershipsSelect<true>;
     'entitlement-events': EntitlementEventsSelect<false> | EntitlementEventsSelect<true>;
+    introductions: IntroductionsSelect<false> | IntroductionsSelect<true>;
+    'introduction-events': IntroductionEventsSelect<false> | IntroductionEventsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -552,6 +556,134 @@ export interface EntitlementEvent {
    * Terpisah dari waktu pencatatan, agar kejadian minggu lalu dapat dicatat dengan tanggal sebenarnya.
    */
   occurredAt: string;
+  /**
+   * Terisi hanya pada baris "Terpakai" — perkenalan yang memakai jatah ini.
+   */
+  introduction?: (number | null) | Introduction;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Satu baris per pasangan. Kontak hanya tertulis di sini setelah kedua pihak setuju, dan setiap pihak hanya bisa membaca kontak lawannya.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "introductions".
+ */
+export interface Introduction {
+  id: number;
+  /**
+   * Pihak yang jatah perkenalannya terpakai.
+   */
+  member?: (number | null) | Member;
+  /**
+   * Diisi otomatis dari kartu katalog saat member mengajukan minat.
+   */
+  candidate?: (number | null) | Member;
+  memberCard?: (number | null) | CatalogProfile;
+  /**
+   * Kartu yang diklik member. Dari sinilah kandidat ditentukan.
+   */
+  candidateCard?: (number | null) | CatalogProfile;
+  /**
+   * Hanya bisa berpindah mengikuti alur. "Disetujui" berarti kedua pihak sudah setuju tetapi kontak BELUM ditukar — menukar kontak adalah langkah terpisah.
+   */
+  state: 'diajukan' | 'menunggu_persetujuan' | 'disetujui' | 'berjalan' | 'selesai' | 'ditolak' | 'dibatalkan';
+  origin: 'minat_member' | 'rekomendasi_matchmaker';
+  /**
+   * Dicatat oleh staf bila jawabannya masuk lewat WhatsApp, atau oleh member sendiri dari portal.
+   */
+  memberConsent: {
+    decision: 'menunggu' | 'setuju' | 'tolak';
+    decidedAt?: string | null;
+    /**
+     * Kosong bila member menjawab sendiri dari portal.
+     */
+    recordedBy?: (number | null) | User;
+  };
+  /**
+   * Dicatat oleh staf bila jawabannya masuk lewat WhatsApp, atau oleh member sendiri dari portal.
+   */
+  candidateConsent: {
+    decision: 'menunggu' | 'setuju' | 'tolak';
+    decidedAt?: string | null;
+    /**
+     * Kosong bila member menjawab sendiri dari portal.
+     */
+    recordedBy?: (number | null) | User;
+  };
+  /**
+   * Disalin saat perkenalan diajukan ke kedua pihak. Inilah bukti "rekomendasi sesuai kriteria" untuk Jaminan 90 Hari.
+   */
+  match?: {
+    ageMin?: number | null;
+    ageMax?: number | null;
+    relationshipGoal?: string | null;
+    cities?: string | null;
+    ageMet?: boolean | null;
+    cityMet?: boolean | null;
+    goalMet?: boolean | null;
+    meetsStatedCriteria?: boolean | null;
+    /**
+     * Wajib saat perkenalan diajukan ke kedua pihak. Tanpa ini tidak ada yang bisa dijawab saat klaim jaminan masuk.
+     */
+    rationale?: string | null;
+    assessedAt?: string | null;
+  };
+  /**
+   * Ditulis sistem saat kontak ditukar. Hanya terbaca oleh satu pihak, dan hanya setelah kedua pihak setuju.
+   */
+  contactForMember?: {
+    name?: string | null;
+    whatsapp?: string | null;
+  };
+  /**
+   * Ditulis sistem saat kontak ditukar. Hanya terbaca oleh satu pihak, dan hanya setelah kedua pihak setuju.
+   */
+  contactForCandidate?: {
+    name?: string | null;
+    whatsapp?: string | null;
+  };
+  raisedAt: string;
+  /**
+   * Ditulis sistem saat status berpindah ke Berjalan.
+   */
+  sharedAt?: string | null;
+  closedAt?: string | null;
+  /**
+   * Hanya staf. Diisi saat perkenalan ditutup.
+   */
+  outcome?: ('berlanjut' | 'tidak_berlanjut' | 'tidak_ada_kabar') | null;
+  matchmaker?: (number | null) | User;
+  /**
+   * Hanya staf. Tidak pernah terbaca oleh member mana pun.
+   */
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Catatan permanen setiap perpindahan status. Tidak dapat diubah atau dihapus oleh siapa pun, termasuk admin.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "introduction-events".
+ */
+export interface IntroductionEvent {
+  id: number;
+  introduction?: (number | null) | Introduction;
+  member?: (number | null) | Member;
+  candidate?: (number | null) | Member;
+  /**
+   * Kosong pada baris pertama — perkenalan baru.
+   */
+  fromState?:
+    ('diajukan' | 'menunggu_persetujuan' | 'disetujui' | 'berjalan' | 'selesai' | 'ditolak' | 'dibatalkan') | null;
+  toState: 'diajukan' | 'menunggu_persetujuan' | 'disetujui' | 'berjalan' | 'selesai' | 'ditolak' | 'dibatalkan';
+  /**
+   * Kosong bila member sendiri yang menjawab.
+   */
+  staffActor?: (number | null) | User;
+  memberActor?: (number | null) | Member;
+  occurredAt: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -633,6 +765,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'entitlement-events';
         value: number | EntitlementEvent;
+      } | null)
+    | ({
+        relationTo: 'introductions';
+        value: number | Introduction;
+      } | null)
+    | ({
+        relationTo: 'introduction-events';
+        value: number | IntroductionEvent;
       } | null)
     | ({
         relationTo: 'media';
@@ -889,6 +1029,83 @@ export interface EntitlementEventsSelect<T extends boolean = true> {
   delta?: T;
   reason?: T;
   actor?: T;
+  occurredAt?: T;
+  introduction?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "introductions_select".
+ */
+export interface IntroductionsSelect<T extends boolean = true> {
+  member?: T;
+  candidate?: T;
+  memberCard?: T;
+  candidateCard?: T;
+  state?: T;
+  origin?: T;
+  memberConsent?:
+    | T
+    | {
+        decision?: T;
+        decidedAt?: T;
+        recordedBy?: T;
+      };
+  candidateConsent?:
+    | T
+    | {
+        decision?: T;
+        decidedAt?: T;
+        recordedBy?: T;
+      };
+  match?:
+    | T
+    | {
+        ageMin?: T;
+        ageMax?: T;
+        relationshipGoal?: T;
+        cities?: T;
+        ageMet?: T;
+        cityMet?: T;
+        goalMet?: T;
+        meetsStatedCriteria?: T;
+        rationale?: T;
+        assessedAt?: T;
+      };
+  contactForMember?:
+    | T
+    | {
+        name?: T;
+        whatsapp?: T;
+      };
+  contactForCandidate?:
+    | T
+    | {
+        name?: T;
+        whatsapp?: T;
+      };
+  raisedAt?: T;
+  sharedAt?: T;
+  closedAt?: T;
+  outcome?: T;
+  matchmaker?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "introduction-events_select".
+ */
+export interface IntroductionEventsSelect<T extends boolean = true> {
+  introduction?: T;
+  member?: T;
+  candidate?: T;
+  fromState?: T;
+  toState?: T;
+  staffActor?: T;
+  memberActor?: T;
   occurredAt?: T;
   updatedAt?: T;
   createdAt?: T;

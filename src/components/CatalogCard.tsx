@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { CatalogProfile } from '@/payload-types'
 
 import { ButtonLink } from '@/components/Button'
@@ -9,7 +11,23 @@ const GOAL_LABELS: Record<string, string> = {
   serious: 'Serious Relationship',
 }
 
-export function CatalogCard({ profile }: { profile: CatalogProfile }) {
+/**
+ * One anonymised card.
+ *
+ * `footer` exists because the same card appears in three places that end differently: the
+ * public landing page (a WhatsApp link, which is all a static export can do), the member
+ * catalogue (a real "Ajukan Minat" button), and the member's own introductions list (no
+ * action at all). It is a prop rather than a flag because the member button is a client
+ * component inside the `(member)` route group, which `scripts/build-static.sh` stashes —
+ * importing it here would break the static build.
+ */
+export function CatalogCard({
+  profile,
+  footer,
+}: {
+  profile: CatalogProfile
+  footer?: ReactNode
+}) {
   return (
     <div className="flex flex-col rounded-sm border border-line bg-white/60 p-5 text-center transition-colors hover:border-gold">
       <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-gold/50 bg-cream-alt">
@@ -41,11 +59,15 @@ export function CatalogCard({ profile }: { profile: CatalogProfile }) {
         </p>
       ) : null}
 
-      <ButtonLink
-        cta={getProfileInterestCta(profile.code)}
-        variant="ghost"
-        className="mt-4 w-full !px-3 !py-2 text-[13px]"
-      />
+      {footer === undefined ? (
+        <ButtonLink
+          cta={getProfileInterestCta(profile.code)}
+          variant="ghost"
+          className="mt-4 w-full !px-3 !py-2 text-[13px]"
+        />
+      ) : (
+        footer
+      )}
     </div>
   )
 }

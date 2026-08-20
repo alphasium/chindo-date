@@ -1,4 +1,4 @@
-import { getPayload } from 'payload'
+import { getPayload, type Where } from 'payload'
 
 import config from '../../src/payload.config.js'
 
@@ -7,6 +7,8 @@ export const testMember = {
   password: 'e2e-member-not-a-secret',
   whatsapp: '628111999001',
   displayName: 'Elin E.',
+  city: 'Yogyakarta',
+  occupation: 'Arsitek',
 }
 
 /** The package the seeded member is given, so the portal assertions know what to expect. */
@@ -23,7 +25,17 @@ export const testPackage = {
 export async function seedTestMember(): Promise<string> {
   const payload = await getPayload({ config: await config })
 
-  await payload.delete({ collection: 'members', where: { email: { equals: testMember.email } } })
+  /*
+   * Full teardown first, not a bare delete by email.
+   *
+   * A member who holds a membership cannot be deleted at all: `memberships.member_id` is a
+   * NOT NULL column behind an `ON DELETE SET NULL` foreign key, so Postgres refuses the
+   * cascade and aborts the transaction. A run that was interrupted before its `afterAll`
+   * therefore leaves a member the next run cannot remove, and every test in the file fails
+   * on a message about `payload_preferences`. That defect is written up against design item 5
+   * in docs/product/phase-2-plan.md; here it just means the fixtures tidy up in order.
+   */
+  await cleanupTestMember()
 
   const created = await payload.create({
     collection: 'members',
@@ -35,9 +47,19 @@ export async function seedTestMember(): Promise<string> {
       displayName: testMember.displayName,
       birthDate: new Date('1994-03-02').toISOString(),
       whatsapp: testMember.whatsapp,
-      city: 'Yogyakarta',
+      city: testMember.city,
       accountStatus: 'active',
       verification: 'terverifikasi',
+      profile: { occupation: testMember.occupation, relationshipGoal: 'marriage' },
+      /*
+       * Consent, so this member gets a catalogue card of their own.
+       *
+       * Stage 4 needs it: an introduction shows each side the other as a card, so a member
+       * with no card has nothing to show the person they are asking about, and the
+       * collection refuses to open one (ADR-0015). Their own card still never appears in
+       * their own catalogue — the read rule excludes it — which the catalogue test asserts.
+       */
+      catalogConsent: { granted: true, grantedAt: new Date().toISOString() },
     },
   })
 
@@ -180,6 +202,7 @@ export async function cleanupListedMember(): Promise<void> {
   const memberId = found.docs[0]?.id
   if (!memberId) return
 
+  await purgeIntroductions(payload, memberId)
   await payload.delete({ collection: 'entitlement-events', where: { member: { equals: memberId } } })
   await payload.delete({ collection: 'memberships', where: { member: { equals: memberId } } })
   await payload.delete({ collection: 'catalog-profiles', where: { member: { equals: memberId } } })
@@ -197,7 +220,9 @@ export async function cleanupTestMember(): Promise<void> {
   const memberId = member.docs[0]?.id
 
   if (memberId) {
-    // Events first: they carry a required relationship to the membership row.
+    // Introductions first: their history rows and any consumed-quota events point at them.
+    await purgeIntroductions(payload, memberId)
+    // Events next: they carry a required relationship to the membership row.
     await payload.delete({ collection: 'entitlement-events', where: { member: { equals: memberId } } })
     await payload.delete({ collection: 'memberships', where: { member: { equals: memberId } } })
   }
@@ -206,4 +231,41 @@ export async function cleanupTestMember(): Promise<void> {
   await cleanupListedMember()
   await payload.delete({ collection: 'packages', where: { slug: { equals: testPackage.slug } } })
   await payload.delete({ collection: 'members', where: { email: { equals: testMember.email } } })
+}
+
+/**
+ * Remove every introduction this member is a party to, and the rows that point at them.
+ *
+ * Order matters. `introduction-events` and the `consumed` entitlement rows both reference an
+ * introduction, and the introduction references the member — deleting the member first would
+ * leave the fixtures for the next run holding rows whose relationships have been nulled by
+ * the foreign key, which is exactly the state the production `beforeDelete` hook exists to
+ * avoid and not the state a test should start from.
+ */
+async function purgeIntroductions(
+  payload: Awaited<ReturnType<typeof getPayload>>,
+  memberId: number | string,
+): Promise<void> {
+  const where: Where = {
+    or: [{ member: { equals: memberId } }, { candidate: { equals: memberId } }],
+  }
+
+  const introductions = await payload.find({
+    collection: 'introductions',
+    where,
+    limit: 200,
+    depth: 0,
+  })
+
+  for (const introduction of introductions.docs) {
+    await payload.delete({
+      collection: 'introduction-events',
+      where: { introduction: { equals: introduction.id } },
+    })
+    await payload.delete({
+      collection: 'entitlement-events',
+      where: { introduction: { equals: introduction.id } },
+    })
+    await payload.delete({ collection: 'introductions', id: introduction.id })
+  }
 }

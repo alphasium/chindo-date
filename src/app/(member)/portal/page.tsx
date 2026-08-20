@@ -7,6 +7,7 @@ import { LogoutButton } from './LogoutButton'
 import { MembershipCards } from './MembershipCards'
 import { Wordmark } from '@/components/Brand'
 import { ageFrom, memberLabel } from '@/lib/member'
+import { IN_FLIGHT_STATES, STATE } from '@/lib/introduction'
 import { membershipSummary } from '@/lib/membership'
 import { getMember } from '@/lib/session'
 import configPromise from '@/payload.config'
@@ -37,7 +38,23 @@ export default async function PortalPage() {
   if (!member) redirect('/masuk')
 
   const payload = await getPayload({ config: await configPromise })
-  const summary = await membershipSummary(payload, member.id)
+
+  const [summary, inFlight] = await Promise.all([
+    membershipSummary(payload, member.id),
+    /*
+     * The mockup's "1 sedang berjalan". `berjalan` is counted here and not in
+     * `IN_FLIGHT_STATES` — that constant is about quota not yet spent, and a running
+     * introduction has already been paid for. This line is about what the member has on the
+     * go, which is a different question with a different answer.
+     */
+    payload.count({
+      collection: 'introductions',
+      where: { state: { in: [...IN_FLIGHT_STATES, STATE.running] } },
+      overrideAccess: false,
+      user: member,
+    }),
+  ])
+
   const age = ageFrom(member.birthDate)
 
   return (
@@ -80,14 +97,20 @@ export default async function PortalPage() {
         </div>
       </dl>
 
-      <MembershipCards summary={summary} />
+      <MembershipCards summary={summary} inFlight={inFlight.totalDocs} />
 
-      <p className="mt-10">
+      <p className="mt-10 flex flex-wrap gap-3">
         <Link
           href="/katalog"
           className="border-gold text-maroon hover:bg-cream-alt inline-block border px-5 py-2.5 text-[13px] tracking-[0.08em] uppercase"
         >
           Buka Katalog Jodoh
+        </Link>
+        <Link
+          href="/perkenalan"
+          className="border-gold text-maroon hover:bg-cream-alt inline-block border px-5 py-2.5 text-[13px] tracking-[0.08em] uppercase"
+        >
+          Perkenalan Saya
         </Link>
       </p>
     </main>

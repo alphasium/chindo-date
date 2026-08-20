@@ -7,10 +7,9 @@ import { formatMembershipDate, type MembershipSummary } from '@/lib/membership'
  * time (ADR-0013). Nothing is read from a stored total, and nothing depends on a scheduled
  * job having run.
  *
- * ONE CARD IS DELIBERATELY INCOMPLETE. The mockup's "Sisa Jatah Perkenalan" carries a second
- * line, "1 sedang berjalan", which counts introductions currently in flight. That needs the
- * `introductions` collection, which is Stage 4. The line is left out rather than filled with
- * a plausible number.
+ * The mockup's second line under "Sisa Jatah Perkenalan" — "1 sedang berjalan" — counts the
+ * introductions this member currently has open. It arrived with Stage 4 and is passed in
+ * rather than computed here, because the count is a query and this component takes values.
  */
 
 type CardProps = {
@@ -29,7 +28,14 @@ function StatusCard({ label, value, sub }: CardProps) {
   )
 }
 
-export function MembershipCards({ summary }: { summary: MembershipSummary | null }) {
+export function MembershipCards({
+  summary,
+  inFlight,
+}: {
+  summary: MembershipSummary | null
+  /** Introductions raised and not yet closed. Rendered only when there are any. */
+  inFlight: number
+}) {
   if (!summary) {
     return (
       <section className="mt-8">
@@ -58,6 +64,7 @@ export function MembershipCards({ summary }: { summary: MembershipSummary | null
         <StatusCard
           label="Sisa Jatah Perkenalan"
           value={`${quota.remaining} dari ${quota.granted}`}
+          sub={inFlight > 0 ? `${inFlight} sedang berjalan` : null}
         />
         <StatusCard
           label={

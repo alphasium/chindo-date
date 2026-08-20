@@ -148,8 +148,28 @@ export const EntitlementEvents: CollectionConfig = {
         },
       ],
     },
-    // No `introduction` relationship yet — the `introductions` collection arrives in Stage 4,
-    // and a relationship cannot point at a collection that does not exist. It is reserved in
-    // docs/architecture/data-model.md so the field is added deliberately rather than invented.
+    {
+      name: 'introduction',
+      label: 'Perkenalan',
+      type: 'relationship',
+      relationTo: 'introductions',
+      index: true,
+      maxDepth: 0,
+      /*
+       * Which introduction spent this unit (ADR-0015). Reserved by a comment here since
+       * Stage 3 and filled in by Stage 4.
+       *
+       * It is not decoration. "Sisa jatah 2 dari 3" is only defensible if each missing unit
+       * names the introduction that consumed it, and the exchange routine uses this field as
+       * its idempotency key — one `consumed` row per introduction, so a retried request
+       * cannot charge a member twice.
+       *
+       * Empty on rows that have nothing to do with an introduction: a package grant, a
+       * carry-over at upgrade, an admin correction.
+       */
+      admin: {
+        description: 'Terisi hanya pada baris "Terpakai" — perkenalan yang memakai jatah ini.',
+      },
+    },
   ],
 }

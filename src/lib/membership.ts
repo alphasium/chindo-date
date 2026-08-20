@@ -181,8 +181,18 @@ export async function activeMembership(
   return live[0]
 }
 
-/** Every entitlement event for one membership, oldest first. The audit trail, in order. */
-export async function eventsFor(payload: Payload, membershipId: number | string): Promise<EntitlementEvent[]> {
+/**
+ * Every entitlement event for one membership, oldest first. The audit trail, in order.
+ *
+ * `req` joins the caller's transaction, for the same reason `activeMembership()` takes one:
+ * called from a hook, a read on a different connection cannot see the row the same request
+ * just inserted, so a quota check would be answered from the state before the write.
+ */
+export async function eventsFor(
+  payload: Payload,
+  membershipId: number | string,
+  req?: PayloadRequest,
+): Promise<EntitlementEvent[]> {
   const result = await payload.find({
     collection: 'entitlement-events',
     where: { membership: { equals: membershipId } },
@@ -190,6 +200,7 @@ export async function eventsFor(payload: Payload, membershipId: number | string)
     limit: 500,
     depth: 0,
     overrideAccess: true,
+    req,
   })
   return result.docs
 }

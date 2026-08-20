@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
+import { InterestButton } from '../ActionButtons'
 import { CatalogCard } from '@/components/CatalogCard'
 import { Wordmark } from '@/components/Brand'
+import { interestCapacity } from '@/lib/introduction'
 import { activeMembership } from '@/lib/membership'
 import { getMember } from '@/lib/session'
 import configPromise from '@/payload.config'
@@ -32,8 +34,9 @@ export default async function CatalogPage() {
 
   const payload = await getPayload({ config: await configPromise })
 
-  const [membership, profiles] = await Promise.all([
+  const [membership, capacity, profiles] = await Promise.all([
     activeMembership(payload, member.id),
+    interestCapacity(payload, member.id),
     payload.find({
       collection: 'catalog-profiles',
       sort: 'order',
@@ -65,11 +68,20 @@ export default async function CatalogPage() {
       <h1 className="text-3xl">Katalog Jodoh</h1>
 
       {membership ? (
-        <p className="mt-3 max-w-2xl text-sm text-ink-soft">
-          Profil ditampilkan anonim dengan kode member dan siluet. Klik sebuah kartu untuk
-          mengajukan minat — tim kami yang menghubungkan, dan kontak hanya ditukar bila kedua
-          pihak setuju.
-        </p>
+        <>
+          <p className="mt-3 max-w-2xl text-sm text-ink-soft">
+            Profil ditampilkan anonim dengan kode member dan siluet. Ajukan minat pada profil
+            yang cocok — tim kami yang menghubungkan, dan kontak hanya ditukar bila kedua pihak
+            setuju.
+          </p>
+          <p className="mt-2 text-[13px] text-ink-soft">
+            Sisa jatah perkenalan: {capacity.remaining}
+            {capacity.inFlight > 0 ? ` · ${capacity.inFlight} sedang diproses` : ''} ·{' '}
+            <Link href="/perkenalan" className="text-maroon underline">
+              Perkenalan Saya
+            </Link>
+          </p>
+        </>
       ) : (
         <p className="border-gold bg-cream-alt mt-6 max-w-2xl border-l-2 p-4 text-sm text-ink-soft">
           Keanggotaanmu sedang tidak aktif, jadi katalog lengkap belum terbuka.{' '}
@@ -91,7 +103,22 @@ export default async function CatalogPage() {
       {cards.length > 0 ? (
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((profile) => (
-            <CatalogCard key={profile.id} profile={profile} />
+            <CatalogCard
+              key={profile.id}
+              profile={profile}
+              /*
+               * A demo card has no member behind it, so there is nobody to introduce and
+               * nobody to consent — the collection refuses it, and offering the button
+               * anyway would be an invitation to a refusal (ADR-0015).
+               */
+              footer={
+                profile.isDemo ? (
+                  <p className="mt-4 text-[12px] text-ink-soft">Data contoh — bukan member.</p>
+                ) : (
+                  <InterestButton cardId={profile.id} disabledReason={capacity.refusal} />
+                )
+              }
+            />
           ))}
         </div>
       ) : (

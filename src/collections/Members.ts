@@ -2,6 +2,12 @@ import type { CollectionConfig } from 'payload'
 
 import { matchmakingStaff, selfOrStaff, staffFieldOnly } from '@/access'
 import { syncCatalogCard } from '@/lib/catalogCard'
+import {
+  CLOSED_STATES,
+  INTRODUCTION_ERASURE_CONTEXT,
+  STATE,
+  type IntroductionState,
+} from '@/lib/introduction'
 
 /**
  * The people using the service. Designed in ADR-0011; fields traced there to the client's
@@ -122,6 +128,59 @@ export const Members: CollectionConfig = {
       },
     ],
     beforeDelete: [
+      /*
+       * A deleted member takes their contact details out of every introduction with them.
+       *
+       * ADR-0015 copies a name and a WhatsApp number onto the introduction row at the
+       * exchange, so contact details now live in two tables and erasure has two places to
+       * reach. The introduction itself stays — the other party's consent and the quota they
+       * spent are records of things that happened — but the personal data on it goes, and
+       * anything still in flight is cancelled rather than left waiting for an answer from
+       * somebody who no longer exists.
+       *
+       * `beforeDelete`, and BEFORE the card hook below: deleting the card first nulls the
+       * `memberCard` link the foreign key points at, and the update here would then be
+       * writing to a row mid-cascade. Order in this array is the order they run.
+       */
+      async ({ id, req }) => {
+        const affected = await req.payload.find({
+          collection: 'introductions',
+          where: { or: [{ member: { equals: id } }, { candidate: { equals: id } }] },
+          limit: 200,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })
+
+        if (affected.docs.length === 0) return
+
+        let cancelled = 0
+        for (const introduction of affected.docs) {
+          const isOpen = !CLOSED_STATES.includes(introduction.state as IntroductionState)
+
+          await req.payload.update({
+            collection: 'introductions',
+            id: introduction.id,
+            data: {
+              ...(isOpen ? { state: STATE.cancelled, closedAt: new Date().toISOString() } : {}),
+              contactForMember: { name: null, whatsapp: null },
+              contactForCandidate: { name: null, whatsapp: null },
+            },
+            overrideAccess: true,
+            // The transition hooks refuse hand-written `state` and `closedAt`; this is the
+            // system erasing a member, which is the one caller entitled to write both.
+            context: { [INTRODUCTION_ERASURE_CONTEXT]: true },
+            req,
+          })
+
+          if (isOpen) cancelled += 1
+        }
+
+        req.payload.logger.info(
+          `[INTRO] member=${id} deleted: cleared contact on ${affected.docs.length} ` +
+            `introduction(s), cancelled ${cancelled} still open.`,
+        )
+      },
       /*
        * A deleted member takes their catalogue card with them.
        *

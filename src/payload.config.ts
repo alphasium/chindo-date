@@ -9,6 +9,8 @@ import { Bundles } from './collections/Bundles'
 import { CatalogProfiles } from './collections/CatalogProfiles'
 import { EntitlementEvents } from './collections/EntitlementEvents'
 import { FaqItems } from './collections/FaqItems'
+import { IntroductionEvents } from './collections/IntroductionEvents'
+import { Introductions } from './collections/Introductions'
 import { Media } from './collections/Media'
 import { Members } from './collections/Members'
 import { Memberships } from './collections/Memberships'
@@ -83,6 +85,9 @@ export default buildConfig({
     // What a member bought, and every change to their quota (ADR-0013)
     Memberships,
     EntitlementEvents,
+    // How two members meet, and every move that got them there (ADR-0015)
+    Introductions,
+    IntroductionEvents,
     // Infrastructure
     Media,
     Users,

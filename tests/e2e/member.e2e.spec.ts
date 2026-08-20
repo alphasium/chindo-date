@@ -155,6 +155,107 @@ test.describe('Member area', () => {
     await expect(body).not.toContainText(memberCode)
   })
 
+
+  test('sends an anonymous visitor from the introductions page to the login page', async ({
+    page,
+  }) => {
+    await page.goto('/perkenalan')
+    await expect(page).toHaveURL(/\/masuk$/)
+  })
+
+  test('raises an interest, shows it, and never serves the contact details', async ({
+    page,
+    request,
+  }) => {
+    /*
+     * The whole Stage 4 member path in one test: a real card, a Server Action, a row that
+     * the collection accepted, and a page that reads it back through the member's own
+     * session. A build where the action silently no-ops would show the confirmation and
+     * fail at the second page.
+     */
+    await submitLogin(page, testMember.password)
+    await page.waitForURL(/\/portal$/)
+
+    await page.goto('/katalog')
+
+    const card = page.locator('div').filter({ hasText: listedCode }).last()
+    const button = card.getByRole('button', { name: 'Ajukan Minat' })
+    await expect(button).toBeEnabled({ timeout: 60_000 })
+    await button.click()
+
+    await expect(card.getByRole('status')).toContainText('tercatat', { timeout: 60_000 })
+
+    await page.goto('/perkenalan')
+    const body = page.locator('body')
+    await expect(body).toContainText('Perkenalan Saya')
+    await expect(body).toContainText(listedCode)
+    await expect(body).toContainText('Diajukan')
+
+    // And the portal now counts it, which is the mockup's "1 sedang berjalan" line.
+    await page.goto('/portal')
+    await expect(page.locator('body')).toContainText('1 sedang berjalan')
+
+    /*
+     * The same row over the real API, as the same member.
+     *
+     * Asserted here rather than in a test of its own so it cannot pass against an empty
+     * list: the row it is about is the one this test just created. The token goes in a
+     * header because Playwright's request fixture does not carry Payload's `payload-token`
+     * cookie between calls, and a cookie-based attempt would be answered as an anonymous
+     * one — which would look like a pass.
+     */
+    const login = await request.post('/api/members/login', {
+      data: { email: testMember.email, password: testMember.password },
+    })
+    expect(login.ok()).toBeTruthy()
+    const { token } = await login.json()
+    expect(token, 'no token in the login response').toBeTruthy()
+    const auth = { Authorization: `JWT ${token}` }
+
+    const res = await request.get('/api/introductions?limit=200', { headers: auth })
+    expect(res.ok(), `${res.status()} ${await res.text()}`).toBeTruthy()
+
+    const api = await res.json()
+    expect(api.docs.length).toBeGreaterThan(0)
+    for (const doc of api.docs) {
+      // The introduction sits at `diajukan`, so nobody's details have been released.
+      expect(doc.contactForMember).toBeUndefined()
+      expect(doc.contactForCandidate).toBeUndefined()
+    }
+
+    // Hidden is not enough: the field must also be refused as a filter, or its value can be
+    // guessed a character at a time.
+    const filtered = await request.get(
+      '/api/introductions?where[contactForCandidate.whatsapp][like]=6281',
+      { headers: auth },
+    )
+    expect(filtered.status()).toBeGreaterThanOrEqual(400)
+  })
+
+  test('never serves an introduction to an anonymous REST or GraphQL client', async ({
+    request,
+  }) => {
+    /*
+     * The pages could hide these and still have served them. Asked directly, as nobody —
+     * the surface an access rule has to cover.
+     */
+    const rest = await request.get('/api/introductions?limit=200')
+    if (rest.ok()) {
+      const body = await rest.json()
+      expect(body.docs).toHaveLength(0)
+    } else {
+      // A refusal is equally correct; what must not happen is rows coming back.
+      expect(rest.status()).toBeGreaterThanOrEqual(400)
+    }
+
+    const graphql = await request.post('/api/graphql', {
+      data: { query: '{ Introductions(limit: 200) { docs { id state } } }' },
+    })
+    const gql = await graphql.json()
+    const docs = gql.data?.Introductions?.docs ?? []
+    expect(docs).toHaveLength(0)
+  })
+
   test('never serves a real catalogue card to an anonymous REST client', async ({ request }) => {
     /*
      * The page could hide a card and still have served it. This asks the API directly, as
