@@ -1,6 +1,7 @@
 import { APIError, type CollectionConfig } from 'payload'
 
 import { adminOnly, matchmakingStaff, memberScopedOrStaff, staffFieldOnly } from '@/access'
+import { syncCatalogCard } from '@/lib/catalogCard'
 import { addMonths, relationId } from '@/lib/membership'
 
 /**
@@ -221,6 +222,24 @@ export const Memberships: CollectionConfig = {
             `via ${operation}`,
         )
 
+        return doc
+      },
+      /*
+       * A membership change moves the catalogue card (ADR-0014).
+       *
+       * Its own hook rather than a line in the one above, because that one returns early on
+       * anything but an activation — and cancelling, superseding or shortening a membership
+       * is exactly when a card has to come down.
+       *
+       * Expiry is not a change and fires nothing. That is by design: the card carries
+       * `visibleUntil` and the read rule compares it to now, so nobody needs a scheduled job
+       * to take a lapsed member off the catalogue.
+       */
+      async ({ doc, req }) => {
+        const memberId = relationId(doc.member)
+        if (memberId == null) return doc
+
+        await syncCatalogCard(req.payload, memberId, { req })
         return doc
       },
     ],

@@ -20,13 +20,21 @@ export function CatalogCard({ profile }: { profile: CatalogProfile }) {
         {profile.code} · {profile.honorific}
       </p>
       <p className="mt-1 text-[13px] text-ink-soft">
-        {profile.age} tahun · {profile.city}
+        {/*
+          Age is computed on read, never stored (ADR-0014), so it can legitimately be
+          absent — a card with no birth date on file. Say so rather than rendering a bare
+          "tahun" next to a city.
+        */}
+        {profile.age != null ? `${profile.age} tahun · ` : ''}
+        {profile.city}
         <br />
         {profile.profession}
       </p>
-      <p className="mt-1 text-[13px] text-gold-dark">
-        {GOAL_LABELS[profile.relationshipGoal] ?? profile.relationshipGoal}
-      </p>
+      {profile.relationshipGoal ? (
+        <p className="mt-1 text-[13px] text-gold-dark">
+          {GOAL_LABELS[profile.relationshipGoal] ?? profile.relationshipGoal}
+        </p>
+      ) : null}
       {profile.verified ? (
         <p className="mt-3 text-[11px] text-gold-dark">
           <span aria-hidden="true">✓</span> Terverifikasi

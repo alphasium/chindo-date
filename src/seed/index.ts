@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 
 import config from '../payload.config'
 import * as seed from './data'
+import { PUBLICATION } from '@/lib/catalog'
 
 /**
  * Idempotent seed.
@@ -20,6 +21,21 @@ import * as seed from './data'
  * IDs, and a relationship field rejects the stringified form ("1" vs 1) with an
  * opaque "field is invalid" error. Pass the ID through untouched.
  */
+/**
+ * A birth date that reads as exactly `age` today.
+ *
+ * The mockup's cards show 31, 27, 29 and 33, and the catalogue derives every age from a
+ * birth date rather than storing one (ADR-0014). Six months back from the birthday keeps
+ * the seeded card showing the mockup's number for the next six months, and reseeding moves
+ * it along. Demo data only — a real member's birth date is a fact, not a construction.
+ */
+function birthDateForAge(age: number): string {
+  const date = new Date()
+  date.setFullYear(date.getFullYear() - age)
+  date.setDate(date.getDate() - 183)
+  return date.toISOString()
+}
+
 async function upsertBySlug(
   payload: Awaited<ReturnType<typeof getPayload>>,
   collection: 'packages' | 'bundles' | 'pages',
@@ -141,7 +157,14 @@ async function run() {
 
   // --- Catalog profiles (demo only) ----------------------------------------
   for (const profile of seed.catalogProfiles) {
-    await upsertByField(payload, 'catalog-profiles', 'code', profile.code, profile)
+    const { displayAge, ...rest } = profile
+    await upsertByField(payload, 'catalog-profiles', 'code', profile.code, {
+      ...rest,
+      birthDate: birthDateForAge(displayAge),
+      // Demo cards are the public catalogue in Phase 1, so they are seeded on show. A
+      // member's card can only reach this state through syncCatalogCard().
+      publication: PUBLICATION.live,
+    })
   }
   log.info(
     `[SEED] Catalog profiles upserted count=${seed.catalogProfiles.length} (all isDemo=true)`,

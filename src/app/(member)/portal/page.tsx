@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { getPayload } from 'payload'
 import { redirect } from 'next/navigation'
 
@@ -80,6 +81,15 @@ export default async function PortalPage() {
       </dl>
 
       <MembershipCards summary={summary} />
+
+      <p className="mt-10">
+        <Link
+          href="/katalog"
+          className="border-gold text-maroon hover:bg-cream-alt inline-block border px-5 py-2.5 text-[13px] tracking-[0.08em] uppercase"
+        >
+          Buka Katalog Jodoh
+        </Link>
+      </p>
     </main>
   )
 }

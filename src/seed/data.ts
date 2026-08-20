@@ -157,13 +157,18 @@ export const bundles = [
 // ---------------------------------------------------------------------------
 // Catalog profiles — DEMO ONLY. reference/chindo-date-visual.html labels these
 // "Demo Data" and the collection enforces isDemo on public reads.
+//
+// `displayAge` is not a column. Age is derived from a birth date on every read
+// (ADR-0014), so the seed converts these into birth dates that produce exactly the
+// ages the mockup shows. Keeping the mockup's numbers here is what makes the
+// seeded site comparable to the design reference.
 // ---------------------------------------------------------------------------
 
 export const catalogProfiles = [
   {
     code: 'CD-0142',
     honorific: 'Ko',
-    age: 31,
+    displayAge: 31,
     city: 'Jakarta',
     profession: 'Business Owner',
     relationshipGoal: 'marriage',
@@ -174,7 +179,7 @@ export const catalogProfiles = [
   {
     code: 'CD-0287',
     honorific: 'Ci',
-    age: 27,
+    displayAge: 27,
     city: 'Surabaya',
     profession: 'Dokter',
     relationshipGoal: 'serious',
@@ -185,7 +190,7 @@ export const catalogProfiles = [
   {
     code: 'CD-0359',
     honorific: 'Ko',
-    age: 29,
+    displayAge: 29,
     city: 'Yogyakarta',
     profession: 'Architect',
     relationshipGoal: 'marriage',
@@ -196,7 +201,7 @@ export const catalogProfiles = [
   {
     code: 'CD-0410',
     honorific: 'Ci',
-    age: 33,
+    displayAge: 33,
     city: 'Bandung',
     profession: 'Entrepreneur',
     relationshipGoal: 'serious',

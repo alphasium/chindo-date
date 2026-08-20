@@ -107,6 +107,85 @@ export async function seedTestMembership(): Promise<{ remaining: number; granted
   return { granted: testPackage.introductionQuota, remaining: testPackage.introductionQuota - 1 }
 }
 
+/**
+ * A second member who has consented to appear in the catalogue.
+ *
+ * The e2e catalogue assertion needs a REAL card to look at, not only the seeded demo ones —
+ * otherwise it would pass against a build that never lists a member at all. The card itself
+ * is not created here: `syncCatalogCard()` creates it, from the member and the membership,
+ * which is the code path production uses.
+ */
+export const listedMember = {
+  email: 'e2e-listed@chindo-date.local',
+  password: 'e2e-listed-not-a-secret',
+  whatsapp: '628111999002',
+  displayName: 'Listed L.',
+  city: 'Bandung',
+  occupation: 'Notaris',
+}
+
+export async function seedListedMember(): Promise<string> {
+  const payload = await getPayload({ config: await config })
+
+  await cleanupListedMember()
+
+  const created = await payload.create({
+    collection: 'members',
+    data: {
+      email: listedMember.email,
+      password: listedMember.password,
+      honorific: 'Ko',
+      fullName: 'Listed E2E Testcase',
+      displayName: listedMember.displayName,
+      birthDate: new Date('1992-07-11').toISOString(),
+      whatsapp: listedMember.whatsapp,
+      city: listedMember.city,
+      accountStatus: 'active',
+      verification: 'terverifikasi',
+      profile: { occupation: listedMember.occupation, relationshipGoal: 'marriage' },
+      catalogConsent: { granted: true, grantedAt: new Date().toISOString() },
+    },
+  })
+
+  const pkg = await payload.find({
+    collection: 'packages',
+    where: { slug: { equals: testPackage.slug } },
+    limit: 1,
+  })
+  if (!pkg.docs[0]) {
+    throw new Error('[SEED][ERROR] seedListedMember must run after seedTestMembership')
+  }
+
+  await payload.create({
+    collection: 'memberships',
+    data: {
+      member: created.id,
+      package: pkg.docs[0].id,
+      status: 'aktif',
+      grantReason: 'pembayaran',
+    },
+  })
+
+  return created.code as string
+}
+
+export async function cleanupListedMember(): Promise<void> {
+  const payload = await getPayload({ config: await config })
+
+  const found = await payload.find({
+    collection: 'members',
+    where: { email: { equals: listedMember.email } },
+    limit: 1,
+  })
+  const memberId = found.docs[0]?.id
+  if (!memberId) return
+
+  await payload.delete({ collection: 'entitlement-events', where: { member: { equals: memberId } } })
+  await payload.delete({ collection: 'memberships', where: { member: { equals: memberId } } })
+  await payload.delete({ collection: 'catalog-profiles', where: { member: { equals: memberId } } })
+  await payload.delete({ collection: 'members', id: memberId })
+}
+
 export async function cleanupTestMember(): Promise<void> {
   const payload = await getPayload({ config: await config })
 
@@ -123,6 +202,8 @@ export async function cleanupTestMember(): Promise<void> {
     await payload.delete({ collection: 'memberships', where: { member: { equals: memberId } } })
   }
 
+  // The listed member borrows this package, so remove them before it goes.
+  await cleanupListedMember()
   await payload.delete({ collection: 'packages', where: { slug: { equals: testPackage.slug } } })
   await payload.delete({ collection: 'members', where: { email: { equals: testMember.email } } })
 }

@@ -12,7 +12,8 @@ import { CatalogCard } from '@/components/CatalogCard'
 import { FaqAccordion } from '@/components/FaqAccordion'
 import { BundleCard, PackageCard } from '@/components/PackageCard'
 import { Section, SectionHead } from '@/components/Section'
-import { getConsultationCta } from '@/lib/cta'
+import { CATALOG_VISIBILITY, type CatalogVisibility } from '@/lib/catalog'
+import { getCatalogAccessCta, getConsultationCta } from '@/lib/cta'
 
 type Block = NonNullable<LandingPage['blocks']>[number]
 
@@ -27,6 +28,10 @@ export type BlockData = {
   successStories: SuccessStory[]
   faqItems: FaqItem[]
   kciLifetimePrice: number | null
+  /** What an anonymous visitor may see of the catalogue (ADR-0014). */
+  catalogVisibility: CatalogVisibility
+  /** Real member cards currently on show. Demo cards are deliberately not counted. */
+  catalogMemberCount: number
 }
 
 /** Stable anchor per section type, so nav and footer links keep working if blocks move. */
@@ -179,6 +184,11 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
               ))}
             </div>
           ) : null}
+          <CatalogGate
+            visibility={data.catalogVisibility}
+            memberCount={data.catalogMemberCount}
+            shownCards={data.catalogProfiles.length}
+          />
         </Section>
       )
 
@@ -417,4 +427,44 @@ function separateTotalFor(bundle: Bundle, data: BlockData): number | null {
       : data.packages.find((p) => p.id === bundle.package)
   if (!pkg || typeof pkg.priceMember !== 'number') return null
   return data.kciLifetimePrice + pkg.priceMember
+}
+
+/**
+ * What an anonymous visitor is told about the rest of the catalogue (ADR-0014).
+ *
+ * Three states, because what non-members should see is the client's decision and has not
+ * been made — it is a setting so the answer is a toggle rather than a rebuild.
+ *
+ * The count is of real member cards only. Counting demo cards would state a number of
+ * members the business does not have, on the page that also promises every profile is
+ * verified.
+ */
+function CatalogGate({
+  visibility,
+  memberCount,
+  shownCards,
+}: {
+  visibility: CatalogVisibility
+  memberCount: number
+  shownCards: number
+}) {
+  const teaser = visibility === CATALOG_VISIBILITY.teaser
+
+  return (
+    <div className="border-line mt-10 border-t pt-8 text-center">
+      {teaser && memberCount > 0 ? (
+        <p className="text-ink-soft text-sm">
+          Ada {memberCount} profil member terverifikasi di Katalog Jodoh saat ini.
+        </p>
+      ) : null}
+
+      <p className="text-ink-soft mt-1 text-sm">
+        {shownCards > 0
+          ? 'Katalog lengkap terbuka untuk member yang keanggotaannya aktif.'
+          : 'Katalog Jodoh hanya terbuka untuk member yang keanggotaannya aktif.'}
+      </p>
+
+      <ButtonLink cta={getCatalogAccessCta()} variant="ghost" className="mt-5" />
+    </div>
+  )
 }

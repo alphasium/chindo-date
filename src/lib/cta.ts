@@ -58,10 +58,37 @@ export function getConsultationCta(label: string): Cta {
 }
 
 /**
+ * Getting from the public page to the full catalogue.
+ *
+ * Two answers, because there are two builds. A server deploy sends people to the member
+ * login. The GitHub Pages export has no server and no login — `scripts/build-static.sh`
+ * stashes the whole `(member)` route group — so on that build a `/masuk` link would be a
+ * 404, and the honest path is the WhatsApp conversation the business already runs on.
+ *
+ * The check belongs here rather than in a component, for the same reason the rest of this
+ * file exists: one place decides where an action goes.
+ */
+export function getCatalogAccessCta(label = 'Masuk untuk Melihat Semua'): Cta {
+  if (process.env.STATIC_EXPORT === 'true') {
+    return {
+      href: whatsappUrl(
+        `Halo ${chindo.name}, saya ingin melihat Katalog Jodoh lengkap. ` +
+          `Bagaimana cara menjadi member?`,
+      ),
+      label: 'Tanya Cara Menjadi Member',
+      external: true,
+    }
+  }
+
+  return { href: '/masuk', label, external: false }
+}
+
+/**
  * Expressing interest in a specific catalog profile.
  *
- * Only ever called with demo profiles in Phase 1 — the catalog-profiles collection
- * restricts public reads to `isDemo: true`.
+ * Phase 1 only ever called this with demo profiles. From Stage 2 a signed-in member sees
+ * real cards here too; the destination is still WhatsApp until Stage 4 replaces it with a
+ * recorded introduction request.
  */
 export function getProfileInterestCta(code: string, label = 'Ajukan Minat'): Cta {
   return {

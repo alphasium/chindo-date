@@ -203,6 +203,20 @@ export const MatchmakingBlock: Block = {
 /** Renders the `packages` collection plus the `bundles` collection beneath it. */
 export const PackagesBlock: Block = {
   slug: 'packages',
+  /*
+   * WITHOUT THIS, THE WHOLE GRAPHQL ENDPOINT FAILS TO BUILD.
+   *
+   * GraphQL type names come from the slug, so this block and the `packages` collection both
+   * asked for a type called `Packages` and the schema was rejected outright:
+   * "Schema must contain uniquely named types but contains multiple types named Packages".
+   * Every GraphQL request returned a 500 — since Phase 1, unnoticed, because nothing
+   * queried it until the catalogue access rules had to be proven on that surface too.
+   *
+   * `interfaceName` rather than the deprecated `graphQL.singularName`, and the slug is
+   * deliberately unchanged: `blockType` is stored on every saved landing page, and renaming
+   * it would orphan existing content.
+   */
+  interfaceName: 'PackagesBlock',
   labels: { singular: 'Paket Membership', plural: 'Paket Membership' },
   fields: [
     kicker,

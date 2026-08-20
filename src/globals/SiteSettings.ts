@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 
 import { anyone, staff } from '@/access'
+import { CATALOG_VISIBILITY, DEFAULT_CATALOG_VISIBILITY } from '@/lib/catalog'
 
 /**
  * Commercial and cross-brand constants that are not page copy.
@@ -26,6 +27,24 @@ export const SiteSettings: GlobalConfig = {
         description:
           'Dipakai untuk memeriksa apakah harga Paket Gerbang benar-benar lebih hemat ' +
           'daripada membeli KCI dan paket Chindo Date secara terpisah.',
+      },
+    },
+    {
+      name: 'catalogVisibility',
+      label: 'Katalog Jodoh untuk Pengunjung Umum',
+      type: 'select',
+      required: true,
+      defaultValue: DEFAULT_CATALOG_VISIBILITY,
+      options: [
+        { label: 'Tampilkan kartu contoh', value: CATALOG_VISIBILITY.publicDemo },
+        { label: 'Hanya jumlah member', value: CATALOG_VISIBILITY.teaser },
+        { label: 'Tidak tampil sama sekali', value: CATALOG_VISIBILITY.membersOnly },
+      ],
+      admin: {
+        description:
+          'Berlaku untuk pengunjung yang belum masuk. Member dengan keanggotaan aktif ' +
+          'selalu melihat katalog penuh. Kartu member sungguhan tidak pernah tampil ke ' +
+          'publik, apa pun pilihan di sini.',
       },
     },
     {

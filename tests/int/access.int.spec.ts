@@ -9,7 +9,7 @@ import type { Member } from '@/payload-types'
  *
  * There are now two auth collections, so `req.user` is truthy for members too. Every
  * Phase 1 access rule that asked "is anyone logged in" would, unchanged, hand a member the
- * unpublished legal pages, the non-demo catalogue profiles and every other member's phone
+ * unpublished legal pages, every real catalogue card and every other member's phone
  * number. These tests query the real collections as a real member and assert they do not.
  *
  * Nothing is mocked. `overrideAccess: false` with a `user` is exactly what a page render
@@ -115,7 +115,13 @@ describe('member access rules', () => {
     expect(unpublished).toHaveLength(0)
   })
 
-  it('does not let a member read non-demo catalogue profiles', async () => {
+  it('does not let a member without a live membership read real catalogue cards', async () => {
+    /*
+     * The Phase 1 rule was `if (req.user) return true`, and a member is a user. From Stage 2
+     * a member with a live membership DOES read real cards — this member has none, so they
+     * fall back to what an anonymous visitor sees (ADR-0014). The catalogue rule proper is
+     * exercised in catalog.int.spec.ts.
+     */
     const asMember = await payload.find({
       collection: 'catalog-profiles',
       overrideAccess: false,

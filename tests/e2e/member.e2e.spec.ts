@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 import {
   cleanupTestMember,
+  listedMember,
+  seedListedMember,
   seedTestMember,
   seedTestMembership,
   testMember,
@@ -46,12 +48,14 @@ async function submitLogin(page: Page, password: string) {
 }
 
 let memberCode: string
+let listedCode: string
 let quota: { granted: number; remaining: number }
 
 test.describe('Member area', () => {
   test.beforeAll(async () => {
     memberCode = await seedTestMember()
     quota = await seedTestMembership()
+    listedCode = await seedListedMember()
   })
 
   test.afterAll(async () => {
@@ -124,5 +128,68 @@ test.describe('Member area', () => {
     // And the session is genuinely gone, not merely navigated away from.
     await page.goto('/portal')
     await expect(page).toHaveURL(/\/masuk$/)
+  })
+
+  test('sends an anonymous visitor from the catalogue to the login page', async ({ page }) => {
+    await page.goto('/katalog')
+    await expect(page).toHaveURL(/\/masuk$/)
+  })
+
+  test('shows a signed-in member the real catalogue cards', async ({ page }) => {
+    await submitLogin(page, testMember.password)
+    await page.waitForURL(/\/portal$/)
+
+    await page.goto('/katalog')
+
+    const body = page.locator('body')
+    /*
+     * A REAL card, not a demo one. The listed member consented, is verified and has a live
+     * membership, so syncCatalogCard() built this card from their record — a build that only
+     * ever renders the seeded demo cards passes nothing here.
+     */
+    await expect(body).toContainText(listedCode)
+    await expect(body).toContainText(listedMember.city)
+    await expect(body).toContainText(listedMember.occupation)
+
+    // And never their own card: browsing yourself as a candidate is not a catalogue.
+    await expect(body).not.toContainText(memberCode)
+  })
+
+  test('never serves a real catalogue card to an anonymous REST client', async ({ request }) => {
+    /*
+     * The page could hide a card and still have served it. This asks the API directly, as
+     * nobody, which is the surface an access rule has to cover (ADR-0014).
+     */
+    const res = await request.get('/api/catalog-profiles?limit=200')
+    expect(res.ok()).toBeTruthy()
+
+    const body = await res.json()
+    const codes = body.docs.map((doc: { code: string }) => doc.code)
+    expect(codes.length).toBeGreaterThan(0)
+    expect(codes).not.toContain(listedCode)
+    expect(body.docs.every((doc: { isDemo: boolean }) => doc.isDemo === true)).toBe(true)
+
+    // The age is public; the birth date it is computed from is not, and neither is the link
+    // saying whose card this is.
+    for (const doc of body.docs) {
+      expect(doc.birthDate).toBeUndefined()
+      expect(doc.member).toBeUndefined()
+    }
+  })
+
+  test('never serves a real catalogue card over GraphQL either', async ({ request }) => {
+    // Same rule, second surface. A page-level filter would protect neither.
+    const res = await request.post('/api/graphql', {
+      data: { query: '{ CatalogProfiles(limit: 200) { docs { code isDemo age } } }' },
+    })
+    expect(res.ok()).toBeTruthy()
+
+    const body = await res.json()
+    expect(body.errors, JSON.stringify(body.errors)).toBeUndefined()
+
+    const docs = body.data.CatalogProfiles.docs as { code: string; isDemo: boolean }[]
+    expect(docs.length).toBeGreaterThan(0)
+    expect(docs.map((doc) => doc.code)).not.toContain(listedCode)
+    expect(docs.every((doc) => doc.isDemo === true)).toBe(true)
   })
 })

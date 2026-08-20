@@ -84,7 +84,11 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    members: {
+      catalogProfile: 'catalog-profiles';
+    };
+  };
   collectionsSelect: {
     packages: PackagesSelect<false> | PackagesSelect<true>;
     bundles: BundlesSelect<false> | BundlesSelect<true>;
@@ -228,7 +232,7 @@ export interface Bundle {
   createdAt: string;
 }
 /**
- * Kartu katalog anonim untuk halaman publik. Fase 1: HANYA data contoh. Profil nyata memerlukan persetujuan tertulis member (UU 27/2022).
+ * Kartu katalog anonim. Kartu member dibuat otomatis dari data member dan tidak boleh diketik manual — ubah data member-nya. Kartu contoh diketik manual.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "catalog-profiles".
@@ -236,82 +240,36 @@ export interface Bundle {
 export interface CatalogProfile {
   id: number;
   code: string;
-  honorific: 'Ko' | 'Ci';
-  age: number;
-  city: string;
-  profession: string;
-  relationshipGoal: 'marriage' | 'serious';
+  honorific?: ('Ko' | 'Ci') | null;
+  /**
+   * Dihitung dari tanggal lahir setiap kali dibaca. Tidak disimpan.
+   */
+  age?: number | null;
+  city?: string | null;
+  profession?: string | null;
+  /**
+   * Hanya staf. Usia pada kartu dihitung dari tanggal ini.
+   */
+  birthDate?: string | null;
+  relationshipGoal?: ('marriage' | 'serious') | null;
   verified?: boolean | null;
   /**
-   * Wajib dicentang selama Fase 1. Profil tanpa centang ini TIDAK akan pernah tampil di halaman publik.
+   * Kartu contoh, bukan orang sungguhan. Kartu member tidak boleh dicentang ini, dan sebaliknya.
    */
   isDemo: boolean;
   order: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Kisah member. Hanya boleh ditayangkan bila persetujuan tertulis sudah ada.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "success-stories".
- */
-export interface SuccessStory {
-  id: number;
-  quote: string;
-  memberCodes: string;
-  city: string;
   /**
-   * Centang hanya bila kedua member telah menyetujui kisah ini dipublikasikan.
+   * Kosong untuk kartu contoh. Kartu member diisi otomatis oleh sistem.
    */
-  consentOnFile?: boolean | null;
-  published?: boolean | null;
-  order: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "faq-items".
- */
-export interface FaqItem {
-  id: number;
-  question: string;
-  answer: string;
-  published?: boolean | null;
-  order: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Halaman statis seperti Syarat & Ketentuan dan Kebijakan Privasi. Tautan di footer hanya muncul untuk halaman yang sudah ditayangkan.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages".
- */
-export interface Page {
-  id: number;
-  title: string;
-  slug: string;
-  content: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
+  member?: (number | null) | Member;
   /**
-   * Biarkan tidak dicentang sampai teks hukum final diterima dari klien.
+   * Kartu member hanya bisa tayang lewat sistem, setelah persetujuan tercatat, verifikasi selesai, dan keanggotaan aktif.
    */
-  published?: boolean | null;
+  publication: 'draf' | 'tayang' | 'ditarik';
+  /**
+   * Disalin dari tanggal berakhir keanggotaan. Kosong pada kartu contoh, yang tidak pernah kedaluwarsa.
+   */
+  visibleUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -384,6 +342,26 @@ export interface Member {
     relationshipGoal?: ('marriage' | 'serious') | null;
     notes?: string | null;
   };
+  /**
+   * Persetujuan tampil di Katalog Jodoh. Tanpa ini, kartu katalog member tidak pernah dibuat. Menarik persetujuan menghapus data di kartu, bukan sekadar menyembunyikannya.
+   */
+  catalogConsent?: {
+    granted?: boolean | null;
+    grantedAt?: string | null;
+    recordedBy?: (number | null) | User;
+    /**
+     * Diisi berarti member menarik persetujuannya.
+     */
+    withdrawnAt?: string | null;
+  };
+  /**
+   * Dibuat dan diperbarui otomatis dari data member. Jangan diketik manual.
+   */
+  catalogProfile?: {
+    docs?: (number | CatalogProfile)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -432,6 +410,71 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * Kisah member. Hanya boleh ditayangkan bila persetujuan tertulis sudah ada.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "success-stories".
+ */
+export interface SuccessStory {
+  id: number;
+  quote: string;
+  memberCodes: string;
+  city: string;
+  /**
+   * Centang hanya bila kedua member telah menyetujui kisah ini dipublikasikan.
+   */
+  consentOnFile?: boolean | null;
+  published?: boolean | null;
+  order: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "faq-items".
+ */
+export interface FaqItem {
+  id: number;
+  question: string;
+  answer: string;
+  published?: boolean | null;
+  order: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Halaman statis seperti Syarat & Ketentuan dan Kebijakan Privasi. Tautan di footer hanya muncul untuk halaman yang sudah ditayangkan.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  title: string;
+  slug: string;
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Biarkan tidak dicentang sampai teks hukum final diterima dari klien.
+   */
+  published?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Satu baris per pembelian. Jatah perkenalan tidak disimpan di sini — lihat Catatan Jatah Perkenalan.
@@ -701,10 +744,14 @@ export interface CatalogProfilesSelect<T extends boolean = true> {
   age?: T;
   city?: T;
   profession?: T;
+  birthDate?: T;
   relationshipGoal?: T;
   verified?: T;
   isDemo?: T;
   order?: T;
+  member?: T;
+  publication?: T;
+  visibleUntil?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -786,6 +833,15 @@ export interface MembersSelect<T extends boolean = true> {
         relationshipGoal?: T;
         notes?: T;
       };
+  catalogConsent?:
+    | T
+    | {
+        granted?: T;
+        grantedAt?: T;
+        recordedBy?: T;
+        withdrawnAt?: T;
+      };
+  catalogProfile?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -1011,16 +1067,7 @@ export interface LandingPage {
             blockName?: string | null;
             blockType: 'matchmaking';
           }
-        | {
-            kicker?: string | null;
-            heading: string;
-            intro?: string | null;
-            bundleHeading?: string | null;
-            bundleBody?: string | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'packages';
-          }
+        | PackagesBlock
         | {
             kicker?: string | null;
             heading: string;
@@ -1076,6 +1123,20 @@ export interface LandingPage {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PackagesBlock".
+ */
+export interface PackagesBlock {
+  kicker?: string | null;
+  heading: string;
+  intro?: string | null;
+  bundleHeading?: string | null;
+  bundleBody?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'packages';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
  */
 export interface SiteSetting {
@@ -1084,6 +1145,10 @@ export interface SiteSetting {
    * Dipakai untuk memeriksa apakah harga Paket Gerbang benar-benar lebih hemat daripada membeli KCI dan paket Chindo Date secara terpisah.
    */
   kciLifetimePrice: number;
+  /**
+   * Berlaku untuk pengunjung yang belum masuk. Member dengan keanggotaan aktif selalu melihat katalog penuh. Kartu member sungguhan tidak pernah tampil ke publik, apa pun pilihan di sini.
+   */
+  catalogVisibility: 'public-demo' | 'teaser' | 'members-only';
   /**
    * Janji "dana kembali 100% dalam 90 hari" perlu syarat tertulis yang mendefinisikan "sesuai kriteria". Kosongkan sampai teks tersedia — tautan tidak akan ditampilkan.
    */
@@ -1180,17 +1245,7 @@ export interface LandingPageSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        packages?:
-          | T
-          | {
-              kicker?: T;
-              heading?: T;
-              intro?: T;
-              bundleHeading?: T;
-              bundleBody?: T;
-              id?: T;
-              blockName?: T;
-            };
+        packages?: T | PackagesBlockSelect<T>;
         catalog?:
           | T
           | {
@@ -1248,10 +1303,24 @@ export interface LandingPageSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PackagesBlock_select".
+ */
+export interface PackagesBlockSelect<T extends boolean = true> {
+  kicker?: T;
+  heading?: T;
+  intro?: T;
+  bundleHeading?: T;
+  bundleBody?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
   kciLifetimePrice?: T;
+  catalogVisibility?: T;
   guaranteeTermsUrl?: T;
   updatedAt?: T;
   createdAt?: T;

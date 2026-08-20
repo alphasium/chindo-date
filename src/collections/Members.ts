@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { matchmakingStaff, selfOrStaff, staffFieldOnly } from '@/access'
+import { syncCatalogCard } from '@/lib/catalogCard'
 
 /**
  * The people using the service. Designed in ADR-0011; fields traced there to the client's
@@ -104,6 +105,54 @@ export const Members: CollectionConfig = {
         data.code = `${CODE_PREFIX}${String(next).padStart(CODE_DIGITS, '0')}`
         req.payload.logger.info(`[MEMBERS] Assigned code=${data.code}`)
         return data
+      },
+    ],
+    afterChange: [
+      /*
+       * Keep the catalogue card in step with the member (ADR-0014).
+       *
+       * `req` is passed through so this shares the member's transaction: a failure here
+       * rolls the member save back rather than leaving a card that describes a person who
+       * has just withdrawn their consent. The sync is idempotent and writes nothing when
+       * nothing relevant changed, which is what most saves do.
+       */
+      async ({ doc, req }) => {
+        await syncCatalogCard(req.payload, doc.id, { req })
+        return doc
+      },
+    ],
+    beforeDelete: [
+      /*
+       * A deleted member takes their catalogue card with them.
+       *
+       * The foreign key is ON DELETE SET NULL, so without this the card outlives the person:
+       * still `tayang`, still carrying their city, profession and birth date, and no longer
+       * linked to anybody who could ask for it to go. Deleting a member is a data subject
+       * right, and a right that leaves the public copy behind is not one.
+       *
+       * `beforeDelete`, not `afterDelete`: afterwards the link is already null and there is
+       * nothing left to find the card by.
+       */
+      async ({ id, req }) => {
+        const cards = await req.payload.find({
+          collection: 'catalog-profiles',
+          where: { member: { equals: id } },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        })
+
+        const card = cards.docs[0]
+        if (!card) return
+
+        req.payload.logger.info(`[CATALOG] Deleting card=${card.id} along with member=${id}.`)
+        await req.payload.delete({
+          collection: 'catalog-profiles',
+          id: card.id,
+          overrideAccess: true,
+          req,
+        })
       },
     ],
   },
@@ -379,6 +428,81 @@ export const Members: CollectionConfig = {
           type: 'textarea',
         },
       ],
+    },
+
+    // --- The public catalogue card: consent, and a link the system maintains -
+    {
+      name: 'catalogConsent',
+      label: 'Persetujuan Katalog',
+      type: 'group',
+      admin: {
+        description:
+          'Persetujuan tampil di Katalog Jodoh. Tanpa ini, kartu katalog member tidak ' +
+          'pernah dibuat. Menarik persetujuan menghapus data di kartu, bukan sekadar ' +
+          'menyembunyikannya.',
+      },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'granted',
+              label: 'Setuju Tampil di Katalog',
+              type: 'checkbox',
+              defaultValue: false,
+              admin: { width: '50%' },
+            },
+            {
+              name: 'grantedAt',
+              label: 'Tanggal Persetujuan',
+              type: 'date',
+              admin: {
+                width: '50%',
+                date: { pickerAppearance: 'dayOnly', displayFormat: 'd MMM yyyy' },
+              },
+            },
+          ],
+        },
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'recordedBy',
+              label: 'Dicatat Oleh',
+              type: 'relationship',
+              relationTo: 'users',
+              access: { read: staffFieldOnly },
+              admin: { width: '50%' },
+            },
+            {
+              name: 'withdrawnAt',
+              label: 'Tanggal Penarikan',
+              type: 'date',
+              admin: {
+                width: '50%',
+                date: { pickerAppearance: 'dayOnly', displayFormat: 'd MMM yyyy' },
+                description: 'Diisi berarti member menarik persetujuannya.',
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'catalogProfile',
+      label: 'Kartu Katalog',
+      type: 'join',
+      collection: 'catalog-profiles',
+      on: 'member',
+      /*
+       * A join, not a relationship. The edge already exists on the card; storing it here
+       * too would be a second copy of one fact, free to disagree with the first (ADR-0014).
+       * This field has no column and is read-only everywhere.
+       */
+      admin: {
+        description:
+          'Dibuat dan diperbarui otomatis dari data member. Jangan diketik manual.',
+      },
     },
   ],
 }

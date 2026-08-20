@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { chindo } from '@/brands/chindo'
 import type { EntitlementEvent, Membership, Package } from '@/payload-types'
@@ -147,7 +147,7 @@ export function quotaFromEvents(events: Pick<EntitlementEvent, 'type' | 'delta'>
 export async function activeMembership(
   payload: Payload,
   memberId: number | string,
-  now: Date = new Date(),
+  { now = new Date(), req }: { now?: Date; req?: PayloadRequest } = {},
 ): Promise<Membership | null> {
   const result = await payload.find({
     collection: 'memberships',
@@ -156,6 +156,14 @@ export async function activeMembership(
     limit: 10,
     depth: 1,
     overrideAccess: true,
+    /*
+     * Passing `req` joins the caller's transaction. It matters when this is called from a
+     * membership `afterChange` hook: the row that just changed is not committed yet, so a
+     * read on a different connection sees the state before the write and concludes the
+     * member has no membership — which would take their catalogue card down on the very
+     * request that activated it.
+     */
+    req,
   })
 
   const live = result.docs.filter((membership) => isActive(membership, now))
@@ -206,7 +214,7 @@ export async function membershipSummary(
   memberId: number | string,
   now: Date = new Date(),
 ): Promise<MembershipSummary | null> {
-  const membership = await activeMembership(payload, memberId, now)
+  const membership = await activeMembership(payload, memberId, { now })
   if (!membership) return null
 
   const events = await eventsFor(payload, membership.id)

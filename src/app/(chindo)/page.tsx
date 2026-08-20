@@ -5,6 +5,7 @@ import { RenderBlocks, type BlockData } from '@/blocks/RenderBlocks'
 import { SiteFooter } from '@/components/SiteFooter'
 import { SiteNav } from '@/components/SiteNav'
 import { FaqStructuredData, OrganizationStructuredData } from '@/components/StructuredData'
+import { DEFAULT_CATALOG_VISIBILITY, PUBLICATION, type CatalogVisibility } from '@/lib/catalog'
 
 /**
  * Landing page.
@@ -20,8 +21,17 @@ export const revalidate = 60
 export default async function HomePage() {
   const payload = await getPayload({ config: await config })
 
-  const [landing, packages, bundles, catalogProfiles, successStories, faqItems, settings, pages] =
-    await Promise.all([
+  const [
+    landing,
+    packages,
+    bundles,
+    catalogProfiles,
+    successStories,
+    faqItems,
+    settings,
+    pages,
+    catalogMembers,
+  ] = await Promise.all([
       payload.findGlobal({ slug: 'landing-page', depth: 1 }),
       payload.find({ collection: 'packages', sort: 'order', limit: 20, overrideAccess: false }),
       payload.find({ collection: 'bundles', sort: 'order', limit: 20, depth: 1, overrideAccess: false }),
@@ -30,6 +40,13 @@ export default async function HomePage() {
         sort: 'order',
         limit: 12,
         overrideAccess: false,
+        /*
+         * The catalogue read rule can refuse anonymous visitors outright, and a refusal
+         * throws Forbidden rather than returning nothing
+         * (payload/dist/auth/executeAccess.js). On a public marketing page that would be a
+         * 500 caused by a setting, so ask for an empty result instead.
+         */
+        disableErrors: true,
       }),
       payload.find({
         collection: 'success-stories',
@@ -46,6 +63,22 @@ export default async function HomePage() {
         overrideAccess: false,
         select: { title: true, slug: true },
       }),
+      /*
+       * Real member cards on show right now, for the teaser count. Demo cards are excluded
+       * on purpose: a count that includes them states a number of members the business does
+       * not have, on the same page that promises every profile is verified.
+       */
+      payload.count({
+        collection: 'catalog-profiles',
+        where: {
+          and: [
+            { isDemo: { equals: false } },
+            { publication: { equals: PUBLICATION.live } },
+            { visibleUntil: { greater_than: new Date().toISOString() } },
+          ],
+        },
+        overrideAccess: true,
+      }),
     ])
 
   const data: BlockData = {
@@ -56,6 +89,9 @@ export default async function HomePage() {
     faqItems: faqItems.docs,
     kciLifetimePrice:
       typeof settings?.kciLifetimePrice === 'number' ? settings.kciLifetimePrice : null,
+    catalogVisibility: (settings?.catalogVisibility ??
+      DEFAULT_CATALOG_VISIBILITY) as CatalogVisibility,
+    catalogMemberCount: catalogMembers.totalDocs,
   }
 
   return (
