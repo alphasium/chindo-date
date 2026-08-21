@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 
 import { matchmakingStaff, memberScopedOrStaff, never } from '@/access'
 
@@ -37,6 +37,30 @@ export const EntitlementEvents: CollectionConfig = {
     update: never,
     delete: never,
   },
+  hooks: {
+    beforeChange: [
+      ({ data, operation }) => {
+        /*
+         * Both relationships are mandatory to CREATE a row, and neither is `required` on the
+         * field — see the comments there. Checked here so the admin panel and the API both
+         * refuse an event that describes nobody, while the columns stay nullable so a member
+         * can still be deleted.
+         */
+        if (operation !== 'create') return data
+
+        const missing = (['member', 'membership'] as const).filter((field) => data[field] == null)
+        if (missing.length > 0) {
+          throw new APIError(
+            `[LEDGER] An entitlement event needs ${missing.join(' and ')}. A row that names ` +
+              `nobody cannot be added up.`,
+            400,
+          )
+        }
+
+        return data
+      },
+    ],
+  },
   defaultSort: '-occurredAt',
   admin: {
     useAsTitle: 'reason',
@@ -55,7 +79,17 @@ export const EntitlementEvents: CollectionConfig = {
           label: 'Member',
           type: 'relationship',
           relationTo: 'members',
-          required: true,
+          /*
+           * NOT `required`, and this is a defect fix rather than a relaxation. A `required`
+           * relationship is a NOT NULL column, Payload's foreign keys are
+           * `ON DELETE SET NULL`, and the pair makes Postgres refuse the cascade — so
+           * deleting a member failed outright instead of leaving a de-identified row.
+           * Presence is enforced at create time in the hook below.
+           *
+           * A row here that has outlived its member is the correct end state of an erasure:
+           * the quota movement, its reason and its date survive for a dispute; who it was
+           * about does not.
+           */
           index: true,
           admin: {
             width: '50%',
@@ -69,7 +103,8 @@ export const EntitlementEvents: CollectionConfig = {
           label: 'Keanggotaan',
           type: 'relationship',
           relationTo: 'memberships',
-          required: true,
+          // Not `required`, for the reason given on `member`. This collection's own header
+          // already says deleting a membership orphans its events rather than removing them.
           index: true,
           admin: { width: '50%' },
         },

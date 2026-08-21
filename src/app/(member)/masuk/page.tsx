@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { AuthForm } from './AuthForm'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 import { getMember } from '@/lib/session'
 
 export const metadata: Metadata = { title: 'Masuk' }
@@ -16,7 +16,7 @@ export default async function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <div className="mb-8">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
       </div>
       <h1 className="mb-2 text-3xl">Masuk</h1>
       <p className="mb-8 font-body text-sm leading-relaxed text-ink-soft">

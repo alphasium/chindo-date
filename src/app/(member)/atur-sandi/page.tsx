@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { AuthForm } from '../masuk/AuthForm'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 
 export const metadata: Metadata = { title: 'Atur Kata Sandi' }
 
@@ -24,7 +24,7 @@ export default async function SetPasswordPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <div className="mb-8">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
       </div>
       <h1 className="mb-2 text-3xl">Atur Kata Sandi</h1>
 

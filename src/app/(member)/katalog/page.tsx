@@ -5,7 +5,7 @@ import { getPayload } from 'payload'
 
 import { InterestButton } from '../ActionButtons'
 import { CatalogCard } from '@/components/CatalogCard'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 import { interestCapacity } from '@/lib/introduction'
 import { activeMembership } from '@/lib/membership'
 import { getMember } from '@/lib/session'
@@ -59,7 +59,7 @@ export default async function CatalogPage() {
   return (
     <main className="mx-auto max-w-5xl px-6 py-16">
       <header className="mb-10 flex items-center justify-between">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
         <Link href="/portal" className="text-[13px] text-ink-soft underline hover:text-maroon">
           Kembali ke portal
         </Link>

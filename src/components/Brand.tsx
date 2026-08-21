@@ -1,35 +1,56 @@
+import Image from 'next/image'
+
+import logoHorizontal from '@/assets/brand/logo-horizontal.png'
+import logoStacked from '@/assets/brand/logo-stacked.png'
 import { chindo } from '@/brands/chindo'
 
 /**
- * The interlocking-knot mark, traced from reference/chindo-date-visual.html.
+ * The client's own logo, supplied 2026-08-21. Two lockups, both from them:
  *
- * Two-tone by design (gold outer, maroon inner), so it takes explicit token colours
- * rather than currentColor. `aria-hidden` because the adjacent wordmark already
- * carries the accessible name — announcing both would repeat it.
+ *   horizontal — 囍 in a gold quatrefoil, then CHINDO DATE. For a navigation bar.
+ *   stacked    — interlocking rose and gold hearts above the wordmark. For a wide space.
+ *
+ * The originals are in `reference/brand/` untouched, as `reference/` requires. What ships
+ * is processed: their near-white studio background is keyed to transparency so the mark can
+ * sit on cream, and each is trimmed and resized. The recipe is recorded in
+ * docs/client/mockup-deviations.md so it can be re-run when they send a vector source.
+ *
+ * ONLY FOR LIGHT SURFACES. The wordmark is dark red and gold, which disappears on maroon or
+ * ink. Use `Wordmark` there — it is still the brand on dark backgrounds, and still the
+ * fallback if this image fails to load.
+ *
+ * Statically imported rather than served from `public/`, so the intrinsic dimensions come
+ * with it (no layout shift) and the emitted URL carries the base path — a bare `/brand.png`
+ * would 404 on the GitHub Pages subpath.
  */
-export function KnotMark({ className = 'h-9 w-9' }: { className?: string }) {
+export function Logo({
+  variant = 'horizontal',
+  className = 'h-11 w-auto',
+  priority = false,
+}: {
+  variant?: 'horizontal' | 'stacked'
+  className?: string
+  /** Set on the one above the fold. Everything else should lazy-load. */
+  priority?: boolean
+}) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true" focusable="false">
-      <path
-        d="M32 50C18 42 8 34 8 22.5 8 14.5 14.5 9 21.5 9c5 0 8.5 2.6 10.5 6.2C34 11.6 37.5 9 42.5 9 49.5 9 56 14.5 56 22.5 56 34 46 42 32 50Z"
-        stroke="var(--color-gold)"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M32 46C21 39.5 14 33.6 14 24.4 14 18 18.8 13 25 13c3.6 0 6.3 1.7 7.9 4.3C34.7 14.7 37.4 13 41 13c6.2 0 11 5 11 11.4 0 9.2-7 15.1-18 21.6Z"
-        stroke="var(--color-maroon)"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <g transform="translate(32 27)" stroke="var(--color-maroon)" strokeWidth="1.6" fill="none">
-        <path d="M-5 -5 L5 5 M5 -5 L-5 5" />
-        <circle r="6" />
-      </g>
-    </svg>
+    <Image
+      src={variant === 'horizontal' ? logoHorizontal : logoStacked}
+      // The brand name only. The tagline inside the artwork is decorative here — reading it
+      // aloud as part of a navigation link would be noise.
+      alt={chindo.name}
+      className={className}
+      priority={priority}
+    />
   )
 }
 
+/**
+ * The wordmark as text.
+ *
+ * Still used on dark surfaces, where the supplied logo's dark-red wordmark would vanish,
+ * and anywhere the brand has to inherit the surrounding type rather than sit as an image.
+ */
 export function Wordmark({ onDark = false }: { onDark?: boolean }) {
   const [first, second] = chindo.wordmark
   return (

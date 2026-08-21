@@ -129,6 +129,63 @@ export const Members: CollectionConfig = {
     ],
     beforeDelete: [
       /*
+       * What survives a deletion, and why.
+       *
+       * A deletion request under UU No. 27/2022 has to remove the person. It does not have
+       * to destroy the record that money changed hands, and destroying it would leave the
+       * business unable to answer a chargeback or a refund claim. So the rule applied here
+       * is: **personal data goes, accounting and audit rows survive de-identified.**
+       *
+       *   Catalogue card        deleted outright — it exists only to describe them
+       *   Introductions         contact snapshots cleared, live ones cancelled, row kept
+       *                         because the other party's consent happened to THEM
+       *   Memberships           kept, `member` nulled by the foreign key. Holds a package,
+       *                         dates and a status — no personal data of its own
+       *   Entitlement events    kept, `member` nulled. Holds a signed delta and a reason
+       *   Introduction events   kept, both parties nulled. Holds a state change and a time
+       *
+       * Nulling is done by the foreign keys, which are all `ON DELETE SET NULL`. That only
+       * works because none of those columns is NOT NULL any more — a `required` relationship
+       * makes Postgres refuse the cascade outright, which is exactly why deleting a member
+       * used to fail with a not-null violation instead of doing any of this. Verified
+       * 2026-08-21; see docs/compliance/data-protection.md.
+       *
+       * THIS IS NOT THE WHOLE ERASURE STORY. `reason` on a ledger row is free text a
+       * matchmaker typed, and nothing stops somebody having written a name in it. Scanning
+       * or structuring those is design item 5. What is fixed here is that a deletion now
+       * happens at all.
+       */
+      async ({ id, req }) => {
+        const [memberships, events, introductionEvents] = await Promise.all([
+          req.payload.count({
+            collection: 'memberships',
+            where: { member: { equals: id } },
+            overrideAccess: true,
+            req,
+          }),
+          req.payload.count({
+            collection: 'entitlement-events',
+            where: { member: { equals: id } },
+            overrideAccess: true,
+            req,
+          }),
+          req.payload.count({
+            collection: 'introduction-events',
+            where: { or: [{ member: { equals: id } }, { candidate: { equals: id } }] },
+            overrideAccess: true,
+            req,
+          }),
+        ])
+
+        // One line, before the deletion, naming what is about to be de-identified. Without
+        // it an erasure leaves no trace that it happened — which is its own audit problem.
+        req.payload.logger.info(
+          `[MEMBERS] Deleting member=${id}: ${memberships.totalDocs} membership(s), ` +
+            `${events.totalDocs} entitlement event(s) and ${introductionEvents.totalDocs} ` +
+            `introduction event(s) will be kept and de-identified.`,
+        )
+      },
+      /*
        * A deleted member takes their contact details out of every introduction with them.
        *
        * ADR-0015 copies a name and a WhatsApp number onto the introduction row at the

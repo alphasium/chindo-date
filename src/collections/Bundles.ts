@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 
 import { anyone, staff } from '@/access'
 import { formatRupiah } from '@/lib/money'
@@ -32,7 +32,17 @@ export const Bundles: CollectionConfig = {
   hooks: {
     beforeChange: [
       async ({ data, req, operation }) => {
-        // Only meaningful once both sides of the comparison are known.
+        /*
+         * A bundle is a package plus KCI membership, so it needs the package. Enforced here
+         * rather than with `required` on the field: that would make the column NOT NULL
+         * behind an `ON DELETE SET NULL` foreign key, and deleting the package would fail
+         * outright instead of cascading.
+         */
+        if (operation === 'create' && data.package == null) {
+          throw new APIError('[BUNDLES] A bundle needs the Chindo Date package it bundles.', 400)
+        }
+
+        // The pricing check below is only meaningful once both sides are known.
         if (typeof data.price !== 'number' || !data.package) return data
 
         try {
@@ -98,7 +108,8 @@ export const Bundles: CollectionConfig = {
       label: 'Paket Chindo Date',
       type: 'relationship',
       relationTo: 'packages',
-      required: true,
+      // Not `required`: a NOT NULL column behind an `ON DELETE SET NULL` foreign key makes
+      // deleting the package fail outright rather than cascade. Enforced in the hook below.
       admin: { description: 'Paket yang dibundel dengan keanggotaan KCI seumur hidup.' },
     },
     {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { AuthForm } from '../masuk/AuthForm'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 
 export const metadata: Metadata = { title: 'Lupa Kata Sandi' }
 
@@ -10,7 +10,7 @@ export default function ForgotPasswordPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-16">
       <div className="mb-8">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
       </div>
       <h1 className="mb-2 text-3xl">Lupa Kata Sandi</h1>
       <p className="mb-8 font-body text-sm leading-relaxed text-ink-soft">

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 
 import { LogoutButton } from './LogoutButton'
 import { MembershipCards } from './MembershipCards'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 import { ageFrom, memberLabel } from '@/lib/member'
 import { IN_FLIGHT_STATES, STATE } from '@/lib/introduction'
 import { membershipSummary } from '@/lib/membership'
@@ -60,7 +60,7 @@ export default async function PortalPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <header className="mb-10 flex items-center justify-between">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
         <LogoutButton />
       </header>
 

@@ -59,6 +59,25 @@ export const Memberships: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
+      ({ data, operation }) => {
+        /*
+         * Both relationships are mandatory to CREATE a membership, and neither is `required`
+         * on the field — see the comments there. Checked here so the admin panel and the API
+         * both refuse a membership that belongs to nobody, while the columns stay nullable so
+         * a member can still be deleted.
+         */
+        if (operation !== 'create') return data
+
+        const missing = (['member', 'package'] as const).filter((field) => data[field] == null)
+        if (missing.length > 0) {
+          throw new APIError(
+            `[MEMBERSHIP] A membership needs ${missing.join(' and ')}.`,
+            400,
+          )
+        }
+
+        return data
+      },
       async ({ data, req, originalDoc, operation }) => {
         const wasActive = originalDoc?.status === ACTIVE_STATUS
         const becomingActive = data.status === ACTIVE_STATUS && !wasActive
@@ -253,7 +272,16 @@ export const Memberships: CollectionConfig = {
           label: 'Member',
           type: 'relationship',
           relationTo: 'members',
-          required: true,
+          /*
+           * NOT `required`, and this is the fix for a real defect rather than a relaxation.
+           *
+           * Payload gives every relationship an `ON DELETE SET NULL` foreign key. `required`
+           * makes the column NOT NULL. The two together mean Postgres cannot perform the
+           * cascade at all, so deleting the parent **fails** with a not-null violation
+           * instead of leaving a de-identified row — which is how a data subject deletion
+           * request became impossible to honour (verified 2026-08-21). Presence is enforced
+           * at create time in the hook instead, which is where it actually matters.
+           */
           index: true,
           admin: { width: '50%' },
         },
@@ -262,7 +290,8 @@ export const Memberships: CollectionConfig = {
           label: 'Paket',
           type: 'relationship',
           relationTo: 'packages',
-          required: true,
+          // Not `required`, for the reason given on `member`. The agreement's terms are
+          // snapshotted onto this row anyway, so losing the link loses a name, not a term.
           admin: {
             width: '50%',
             description:

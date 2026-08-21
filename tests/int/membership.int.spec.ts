@@ -2,6 +2,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
+import { relationId } from '@/lib/membership'
 import {
   activeMembership,
   addMonths,
@@ -449,7 +450,7 @@ describe('membership access rules', () => {
     })
     expect(memberships.totalDocs).toBeGreaterThan(0)
     for (const membership of memberships.docs) {
-      const owner = typeof membership.member === 'object' ? membership.member.id : membership.member
+      const owner = relationId(membership.member)
       expect(owner).toBe(memberB.id)
     }
 
@@ -461,7 +462,7 @@ describe('membership access rules', () => {
     })
     expect(events.totalDocs).toBeGreaterThan(0)
     for (const event of events.docs) {
-      const owner = typeof event.member === 'object' ? event.member.id : event.member
+      const owner = relationId(event.member)
       expect(owner).toBe(memberB.id)
     }
   })

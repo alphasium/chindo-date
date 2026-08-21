@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
 import { ConsentButtons } from '../ActionButtons'
-import { Wordmark } from '@/components/Brand'
+import { Logo } from '@/components/Brand'
 import { CatalogCard } from '@/components/CatalogCard'
 import {
   CLOSED_STATES,
@@ -107,7 +107,7 @@ export default async function IntroductionsPage() {
   return (
     <main className="mx-auto max-w-4xl px-6 py-16">
       <header className="mb-10 flex items-center justify-between">
-        <Wordmark />
+        <Logo className="h-10 w-auto" />
         <Link href="/portal" className="text-[13px] text-ink-soft underline hover:text-maroon">
           Kembali ke portal
         </Link>

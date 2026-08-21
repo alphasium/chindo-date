@@ -4,6 +4,7 @@ import * as migration_20260819_170903_memberships_and_entitlement_events from '.
 import * as migration_20260820_152705_catalog_card_link from './20260820_152705_catalog_card_link';
 import * as migration_20260820_152719_catalog_drop_stored_age from './20260820_152719_catalog_drop_stored_age';
 import * as migration_20260820_184324_introductions from './20260820_184324_introductions';
+import * as migration_20260821_065308_member_deletion from './20260821_065308_member_deletion';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20260820_184324_introductions.up,
     down: migration_20260820_184324_introductions.down,
-    name: '20260820_184324_introductions'
+    name: '20260820_184324_introductions',
+  },
+  {
+    up: migration_20260821_065308_member_deletion.up,
+    down: migration_20260821_065308_member_deletion.down,
+    name: '20260821_065308_member_deletion'
   },
 ];

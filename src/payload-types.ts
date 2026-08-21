@@ -226,7 +226,7 @@ export interface Bundle {
   /**
    * Paket yang dibundel dengan keanggotaan KCI seumur hidup.
    */
-  package: number | Package;
+  package?: (number | null) | Package;
   /**
    * Harus lebih murah dari (harga KCI + harga member paket) agar klaim "lebih hemat" benar. Peringatan dicatat di log bila tidak.
    */
@@ -488,11 +488,11 @@ export interface Page {
  */
 export interface Membership {
   id: number;
-  member: number | Member;
+  member?: (number | null) | Member;
   /**
    * Dibaca untuk namanya. Ketentuannya (durasi, jatah, jaminan) disalin ke baris ini saat diaktifkan, bukan dibaca ulang setiap saat.
    */
-  package: number | Package;
+  package?: (number | null) | Package;
   /**
    * Tidak ada status "kedaluwarsa": berakhir dihitung dari tanggal berakhir, bukan disetel seseorang.
    */
@@ -537,8 +537,8 @@ export interface EntitlementEvent {
   /**
    * Disalin dari keanggotaan agar seluruh riwayat seorang member dapat dibaca dalam satu kueri.
    */
-  member: number | Member;
-  membership: number | Membership;
+  member?: (number | null) | Member;
+  membership?: (number | null) | Membership;
   type: 'granted' | 'carried_over' | 'consumed' | 'returned' | 'forfeited' | 'revoked';
   /**
    * Bertanda. +3 saat paket diberikan, −1 saat satu perkenalan terpakai. Sisa jatah adalah jumlah seluruh baris.
