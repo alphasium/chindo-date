@@ -3,23 +3,43 @@
  * (max-w-6xl / 72rem, 80px vertical padding, kicker + serif heading + lede).
  */
 
+/**
+ * What a section does to the page background.
+ *
+ * `gold` paints nothing: the page-wide gold field defined in `(chindo)/styles.css` shows
+ * through. It is the default because the client asked for gold to carry the surface
+ * ("background emas", docs/client/feedback-log.md 2026-08-18), so cream is now the
+ * exception used to break a long run of it rather than the base.
+ *
+ * Which section gets which tone is set in code, in the TONES map in
+ * `src/blocks/RenderBlocks.tsx`, and is deliberately NOT a CMS field — decided with Alvin
+ * on 2026-08-23. Every tone has a contrast consequence for the text on it, so it is not a
+ * choice that should be editable by whoever is writing copy that day.
+ *
+ * Known gap, unrelated to the tone chosen: `--color-line` reaches only 1.39:1 against the
+ * gold field, so a border alone is not a WCAG 1.4.11 (3:1) boundary for a UI component.
+ * That was already true on cream (1.32:1) before the field existed. Form inputs are the
+ * case that matters; fixing them is a separate change, not a side effect of the palette.
+ */
+export type SectionTone = 'gold' | 'cream' | 'maroon' | 'maroonDark'
+
 export function Section({
   id,
   children,
-  tone = 'default',
+  tone = 'gold',
   className = '',
 }: {
   id?: string
   children: React.ReactNode
-  tone?: 'default' | 'alt' | 'maroon' | 'maroonDark'
+  tone?: SectionTone
   className?: string
 }) {
-  const tones = {
-    default: '',
-    alt: 'bg-cream-alt',
+  const tones: Record<SectionTone, string> = {
+    gold: '',
+    cream: 'bg-cream',
     maroon: 'bg-maroon text-cream-alt',
     maroonDark: 'bg-maroon-dark text-cream-alt',
-  } as const
+  }
 
   return (
     <section id={id} className={`${tones[tone]} ${className}`.trim()}>

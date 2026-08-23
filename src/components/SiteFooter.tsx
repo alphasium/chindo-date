@@ -33,6 +33,10 @@ export function SiteFooter({ legalPages }: { legalPages: Pick<Page, 'title' | 's
   const year = new Date().getFullYear()
 
   return (
+    /* `/60`, not the `/50` this was: composited over --color-ink the lighter value reaches
+       only 4.40:1, under the 4.5:1 AA minimum for 12px text. Caught by the rendered
+       contrast check in scripts/a11y.mjs, which axe misses because Tailwind compiles the
+       opacity suffix to a color-mix() that axe does not resolve. */
     <footer className="bg-ink text-cream-alt">
       <div className="mx-auto max-w-content px-6 py-16 md:px-10">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -119,7 +123,7 @@ export function SiteFooter({ legalPages }: { legalPages: Pick<Page, 'title' | 's
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-cream-alt/50 md:flex-row md:justify-between">
+        <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-cream-alt/60 md:flex-row md:justify-between">
           <p>
             © {year} {chindo.name} · by {chindo.parentOrg.name} ({chindo.parentOrg.short}),{' '}
             {chindo.parentOrg.city}.

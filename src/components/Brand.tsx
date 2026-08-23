@@ -62,7 +62,13 @@ export function Wordmark({ onDark = false }: { onDark?: boolean }) {
         2.89:1 — below the 4.5:1 WCAG AA minimum for text this size. The public nav hid the
         problem from axe by sitting on a semi-transparent background, which axe reports as
         "incomplete" rather than as a violation; the member pages have an opaque background
-        and failed immediately. --color-gold-dark reaches 4.59:1 on --color-cream.
+        and failed immediately.
+
+        --color-gold-dark was darkened to #6e5330 on 2026-08-23 for the gold field: the
+        previous #8c6b3d cleared cream at 4.59:1 but only reached 3.42:1 on the field's
+        brightest bloom, so this wordmark would have failed the moment the surface stopped
+        being near-white. It now measures 5.92:1 on --color-gold-field and 4.99:1 on
+        --color-gold-light.
       */}
       {first} <span className={onDark ? 'text-gold-light' : 'text-gold-dark'}>{second}</span>
     </span>

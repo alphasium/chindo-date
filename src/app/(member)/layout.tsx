@@ -41,11 +41,17 @@ export default function MemberLayout({ children }: { children: React.ReactNode }
   return (
     <html lang={chindo.htmlLang} className={`${fraunces.variable} ${jakarta.variable}`}>
       {/*
-        `cream`, not `cream-alt`: the wordmark's gold-dark clears WCAG AA on cream (4.59:1)
-        but not on the slightly darker cream-alt (4.21:1). The page background is a
-        contrast decision here, not only a visual one.
+        No background class: the member area sits on the same page-wide gold field as the
+        public site, painted on `html` in `(chindo)/styles.css`. Overriding it here would
+        put members on a different surface from the site they just logged in from.
+
+        This used to be `bg-cream`, chosen because the wordmark's gold-dark cleared AA on
+        cream (4.59:1) but not on cream-alt (4.21:1). That constraint has not gone away —
+        it moved. gold-dark was darkened to #6e5330 in the same change as the field, so the
+        wordmark now measures 5.92:1 on the field base and 4.99:1 on its brightest point.
+        The background is still a contrast decision here, not only a visual one.
       */}
-      <body className="bg-cream">{children}</body>
+      <body>{children}</body>
     </html>
   )
 }

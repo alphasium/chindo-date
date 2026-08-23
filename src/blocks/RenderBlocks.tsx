@@ -11,7 +11,7 @@ import { ButtonLink } from '@/components/Button'
 import { CatalogCard } from '@/components/CatalogCard'
 import { FaqAccordion } from '@/components/FaqAccordion'
 import { BundleCard, PackageCard } from '@/components/PackageCard'
-import { Section, SectionHead } from '@/components/Section'
+import { Section, SectionHead, type SectionTone } from '@/components/Section'
 import { CATALOG_VISIBILITY, type CatalogVisibility } from '@/lib/catalog'
 import { getCatalogAccessCta, getConsultationCta } from '@/lib/cta'
 
@@ -44,45 +44,62 @@ const ANCHORS: Partial<Record<Block['blockType'], string>> = {
   matchmaking: 'matchmaking',
 }
 
-/** Blocks that set their own background and so sit outside the light/dark rhythm. */
-const FIXED_TONE_BLOCKS = new Set<Block['blockType']>(['hero', 'stats', 'matchmaking', 'cities', 'cta'])
-
 /**
- * A block renders nothing when the content it depends on is absent or gated —
- * unverified stats, unconsented stories, an empty FAQ. Those must not consume a slot
- * in the alternating background rhythm, or hiding one section re-bands every section
- * after it.
+ * The background every section sits on.
+ *
+ * `gold` means "paint nothing and let the page-wide gold field show through" — see
+ * `src/app/(chindo)/styles.css`. It is the majority here on purpose: the client asked for
+ * gold to carry the surface (docs/client/feedback-log.md, 2026-08-18 "Background emas"),
+ * and cream is what breaks a long run of it.
+ *
+ * This is a map, not a rule. It replaced an every-other-section parity counter, which had
+ * two problems the client's request made intolerable: the tone of a section depended on
+ * how many sections happened to render before it, so gating one block silently re-banded
+ * every block after it; and it could only ever alternate two tones, which cannot express
+ * "gold, gold, cream" at all.
+ *
+ * Editing this is a commit, deliberately — decided with Alvin on 2026-08-23. Each tone
+ * carries a text-contrast consequence (see the comment on SectionTone), so it is not a
+ * choice that belongs in the CMS next to the copy.
  */
-function willRender(block: Block, data: BlockData): boolean {
-  switch (block.blockType) {
-    case 'stats':
-      return Boolean(block.verified) && Boolean(block.items?.length)
-    case 'stories':
-      return data.successStories.length > 0
-    case 'faq':
-      return data.faqItems.length > 0
-    default:
-      return true
-  }
+const TONES: Record<Block['blockType'], SectionTone> = {
+  hero: 'gold',
+  stats: 'cream',
+  featureGrid: 'gold',
+  steps: 'cream',
+  catalog: 'gold',
+  matchmaking: 'maroon',
+  packages: 'cream',
+  stories: 'gold',
+  cities: 'maroonDark',
+  faq: 'gold',
+  cta: 'cream',
 }
 
 export function RenderBlocks({ blocks, data }: { blocks: Block[]; data: BlockData }) {
-  const visible = blocks.filter((block) => willRender(block, data))
-
-  // Alternation counts only the blocks that actually participate in the rhythm.
-  let tonalIndex = 0
-
   return (
     <>
-      {visible.map((block, index) => {
-        const alt = !FIXED_TONE_BLOCKS.has(block.blockType) && tonalIndex++ % 2 === 1
-        return <RenderBlock key={block.id ?? index} block={block} data={data} alt={alt} />
-      })}
+      {blocks.map((block, index) => (
+        <RenderBlock
+          key={block.id ?? index}
+          block={block}
+          data={data}
+          tone={TONES[block.blockType]}
+        />
+      ))}
     </>
   )
 }
 
-function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt: boolean }) {
+function RenderBlock({
+  block,
+  data,
+  tone,
+}: {
+  block: Block
+  data: BlockData
+  tone: SectionTone
+}) {
   switch (block.blockType) {
     case 'hero':
       return <HeroSection block={block} />
@@ -95,19 +112,24 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
     case 'featureGrid':
       return (
-        <Section id={block.style === 'card' ? 'keamanan' : 'kenapa'} tone={alt ? 'alt' : 'default'}>
+        <Section id={block.style === 'card' ? 'keamanan' : 'kenapa'} tone={tone}>
           <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
           <div
             className={`mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 ${
               block.style === 'card' ? 'gap-6' : ''
             }`}
           >
+            {/*
+              Panels on a gold section are `cream`, not `cream-alt`. cream-alt is 1.03:1
+              from the field and vanishes into it; cream is 1.13:1 and reads as lifted off
+              it. cream-alt is still correct for a panel sitting on a cream section.
+            */}
             {(block.cards ?? []).map((card, i) => (
               <div
                 key={card.id ?? i}
                 className={
                   block.style === 'card'
-                    ? 'rounded-sm border border-line bg-cream-alt p-6'
+                    ? 'rounded-sm border border-line bg-cream p-6'
                     : 'border-t border-gold/40 pt-5'
                 }
               >
@@ -121,12 +143,17 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
     case 'steps':
       return (
-        <Section id={ANCHORS.steps} tone={alt ? 'alt' : 'default'}>
+        <Section id={ANCHORS.steps} tone={tone}>
           <SectionHead kicker={block.kicker} heading={block.heading} />
           <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {(block.steps ?? []).map((step, i) => (
               <li key={step.id ?? i}>
-                <span className="font-display text-3xl text-gold">
+                {/*
+                  `gold-dark`, not `gold`. These numerals are content — they carry the step
+                  order — so 1.4.3 applies. At 30px they are large text and need 3:1;
+                  --color-gold on cream reaches 2.89:1 and fails. gold-dark reaches 6.68:1.
+                */}
+                <span className="font-display text-3xl text-gold-dark">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <h3 className="mt-3 font-display text-base text-maroon">{step.title}</h3>
@@ -139,7 +166,7 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
     case 'matchmaking':
       return (
-        <Section id={ANCHORS.matchmaking} tone="maroon">
+        <Section id={ANCHORS.matchmaking} tone={tone}>
           <SectionHead
             kicker={block.kicker}
             heading={block.heading}
@@ -171,11 +198,11 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
       )
 
     case 'packages':
-      return <PackagesSection block={block} data={data} alt={alt} />
+      return <PackagesSection block={block} data={data} tone={tone} />
 
     case 'catalog':
       return (
-        <Section id={ANCHORS.catalog} tone={alt ? 'alt' : 'default'}>
+        <Section id={ANCHORS.catalog} tone={tone}>
           <SectionHead kicker={block.kicker} heading={block.heading} intro={block.note} />
           {data.catalogProfiles.length > 0 ? (
             <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -197,13 +224,13 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
       // than an empty section implying stories are coming.
       if (data.successStories.length === 0) return null
       return (
-        <Section id={ANCHORS.stories} tone={alt ? 'alt' : 'default'}>
+        <Section id={ANCHORS.stories} tone={tone}>
           <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {data.successStories.map((story) => (
               <blockquote
                 key={story.id}
-                className="rounded-sm border border-line bg-cream-alt p-6"
+                className="rounded-sm border border-line bg-cream p-6"
               >
                 <p aria-hidden="true" className="font-display text-3xl text-gold">
                   &ldquo;
@@ -220,7 +247,7 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
     case 'cities':
       return (
-        <Section tone="maroonDark">
+        <Section tone={tone}>
           <div className="text-center">
             <SectionHead
               kicker={block.kicker}
@@ -245,7 +272,7 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
     case 'faq':
       if (data.faqItems.length === 0) return null
       return (
-        <Section id={ANCHORS.faq} tone={alt ? 'alt' : 'default'}>
+        <Section id={ANCHORS.faq} tone={tone}>
           <SectionHead kicker={block.kicker} heading={block.heading} />
           <FaqAccordion items={data.faqItems} />
         </Section>
@@ -253,7 +280,7 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
     case 'cta':
       return (
-        <Section tone="alt">
+        <Section tone={tone}>
           <div className="text-center">
             <h2 className="text-3xl md:text-4xl">{block.heading}</h2>
             {block.body ? (
@@ -282,14 +309,13 @@ function RenderBlock({ block, data, alt }: { block: Block; data: BlockData; alt:
 
 function HeroSection({ block }: { block: Extract<Block, { blockType: 'hero' }> }) {
   return (
-    <section
-      id="top"
-      className="overflow-hidden px-6 pt-16 pb-20 md:px-10 md:pt-24"
-      style={{
-        background:
-          'radial-gradient(1200px 500px at 85% -10%, var(--color-gold-light) 0%, transparent 60%), var(--color-cream)',
-      }}
-    >
+    /*
+      No background of its own any more. This gradient used to live here, hero-only, and it
+      is the exact effect the client picked out on 2026-08-23 — so it was promoted to the
+      page surface in `(chindo)/styles.css` rather than duplicated per section. Painting
+      anything here would now occlude the field it came from.
+    */
+    <section id="top" className="overflow-hidden px-6 pt-16 pb-20 md:px-10 md:pt-24">
       <div className="mx-auto grid max-w-content items-center gap-14 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
           {block.eyebrowZh || block.eyebrowId ? (
@@ -327,7 +353,7 @@ function HeroSection({ block }: { block: Extract<Block, { blockType: 'hero' }> }
         </div>
 
         <div
-          className="relative mx-auto aspect-[4/5] w-full max-w-sm rounded-sm border border-gold/40 bg-cream-alt md:max-w-md"
+          className="relative mx-auto aspect-[4/5] w-full max-w-sm rounded-sm border border-gold/40 bg-cream md:max-w-md"
           style={{
             boxShadow:
               '0 0 0 1px rgba(176,141,87,.35), 0 20px 45px -25px rgba(176,141,87,.45)',
@@ -358,7 +384,10 @@ function StatsSection({ block }: { block: Extract<Block, { blockType: 'stats' }>
   if (!block.items?.length) return null
 
   return (
-    <section className="border-y border-line bg-cream-alt">
+    /* Opaque cream, matching TONES.stats: a band that separates the hero from the run
+       of gold below it. Not `cream-alt`, which is only 1.03:1 from the field and would
+       read as a seam rather than a band. */
+    <section className="border-y border-line bg-cream">
       <div className="mx-auto grid max-w-content gap-8 px-6 py-12 sm:grid-cols-2 md:px-10 lg:grid-cols-4">
         {block.items.map((item, i) => (
           <div key={item.id ?? i}>
@@ -374,14 +403,14 @@ function StatsSection({ block }: { block: Extract<Block, { blockType: 'stats' }>
 function PackagesSection({
   block,
   data,
-  alt,
+  tone,
 }: {
   block: Extract<Block, { blockType: 'packages' }>
   data: BlockData
-  alt: boolean
+  tone: SectionTone
 }) {
   return (
-    <Section id={ANCHORS.packages} tone={alt ? 'alt' : 'default'}>
+    <Section id={ANCHORS.packages} tone={tone}>
       <SectionHead kicker={block.kicker} heading={block.heading} intro={block.intro} />
 
       <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

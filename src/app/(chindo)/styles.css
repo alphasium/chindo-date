@@ -19,16 +19,42 @@
   --color-maroon-light: #9c3140;
   --color-gold: #b08d57;
   --color-gold-light: #e7d6b4;
-  --color-gold-dark: #8c6b3d;
+  /*
+   * Darkened from the mockups' #8c6b3d on 2026-08-23, when the gold field below became
+   * the page surface. This colour is text (section kickers, the wordmark's second word,
+   * card meta lines), so it is measured against the DARKEST point of that field,
+   * --color-gold-light #e7d6b4: the mockup value reaches only 3.42:1 there and fails
+   * WCAG 2.1 AA. #6e5330 reaches 4.99:1 on the bloom and 5.92:1 on the field base.
+   */
+  --color-gold-dark: #6e5330;
 
-  /* Surfaces */
+  /*
+   * Surfaces.
+   *
+   * --color-gold-field is the page surface, not cream. The client asked for
+   * "background emas" on 2026-08-18 (docs/client/feedback-log.md) and confirmed on
+   * 2026-08-23 that the hero's gold bloom is the effect they want, page-wide.
+   * Cream is now the PANEL colour used to break a run of gold, not the default.
+   */
+  --color-gold-field: #f4e9d2;
   --color-cream: #fbf7f0;
   --color-cream-alt: #f3ede2;
 
   /* Text and rules */
   --color-ink: #2b2320;
-  --color-ink-soft: #6b5f56;
-  --color-line: #e4d8c6;
+  /*
+   * Darkened from the mockups' #6b5f56 on 2026-08-23. Same reason as gold-dark: on the
+   * bloom it measured 4.32:1, under the 4.5:1 AA minimum for body text. #5f544b reaches
+   * 5.14:1 there and 6.88:1 on cream. It also answers part of "warna pucat" directly —
+   * every muted paragraph on the site is this colour.
+   */
+  --color-ink-soft: #5f544b;
+  /*
+   * Rules and card edges. Darkened from #e4d8c6, which measured 1.02:1 against the gold
+   * bloom and so disappeared entirely once the surface stopped being near-white.
+   * NOT a WCAG 1.4.11 pass at 1.39:1 on the field — see the note in Section.tsx.
+   */
+  --color-line: #d7c6a4;
 
   /*
    * Typography.
@@ -49,13 +75,67 @@
   --spacing-content: 72rem;
 }
 
+:root {
+  /* Bloom strength over the flat gold field. See the body::before comment below. */
+  --surface-gold-bloom: 1;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
   }
 
+  /*
+   * The gold field.
+   *
+   * Two layers, deliberately split:
+   *   html  carries the flat base colour, so an overscroll bounce or a short page shows
+   *         gold rather than white.
+   *   body::before carries the blooms, position:fixed, so the gradient is one continuous
+   *         field behind the whole document instead of restarting per section.
+   *
+   * Why not `background-attachment: fixed` on body, which is shorter: it is unreliable on
+   * iOS Safari, and this site's traffic is overwhelmingly Indonesian mobile. A fixed
+   * pseudo-element renders identically everywhere.
+   *
+   * Tuning is one number. --surface-gold-bloom is the bloom's opacity over the base:
+   * 0 leaves the flat field, 1 is full --color-gold-light. Nothing else needs to move.
+   */
+  html {
+    background-color: var(--color-gold-field);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(
+        1400px 900px at 88% -12%,
+        color-mix(
+            in srgb,
+            var(--color-gold-light) calc(var(--surface-gold-bloom) * 100%),
+            transparent
+          )
+          0%,
+        transparent 62%
+      ),
+      radial-gradient(
+        1100px 800px at 6% 108%,
+        color-mix(
+            in srgb,
+            var(--color-gold-light) calc(var(--surface-gold-bloom) * 70%),
+            transparent
+          )
+          0%,
+        transparent 58%
+      );
+  }
+
   body {
-    background-color: var(--color-cream);
+    background-color: transparent;
     color: var(--color-ink);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;

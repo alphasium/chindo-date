@@ -12,7 +12,12 @@ const LINKS = [
 
 export function SiteNav() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-cream/95 backdrop-blur">
+    /*
+      Gold, not cream. A cream bar over a gold page reads as a lid on it, and the client's
+      request was for gold to carry the surface. Safe to do only because --color-gold-dark
+      darkened in the same change: the wordmark's second word measures 5.92:1 here.
+    */
+    <header className="sticky top-0 z-40 border-b border-line bg-gold-field/90 backdrop-blur">
       <div className="mx-auto flex max-w-content items-center justify-between px-6 py-4 md:px-10">
         <a href="#top" className="flex items-center">
           {/* Above the fold on every page, so it is the one image worth loading eagerly. */}
